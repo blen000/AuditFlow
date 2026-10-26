@@ -218,8 +218,8 @@ export function SpecialAuditeeView() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4 lg:flex-row lg:flex-wrap lg:items-end">
+        <div className="relative min-w-[16rem] flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
@@ -262,7 +262,7 @@ export function SpecialAuditeeView() {
             ))}
           </SelectContent>
         </Select>
-        <DateRangeFilter value={dateRange} onChange={setDateRange} label="Report Date" />
+        <DateRangeFilter value={dateRange} onChange={setDateRange} label="Report Date" className="space-y-1 lg:shrink-0" />
         {hasActiveFilters && (
           <Button variant="ghost" size="icon" onClick={clearFilters} className="shrink-0 text-muted-foreground" title="Reset all filters">
             <FilterX className="h-5 w-5" />

@@ -9,14 +9,16 @@ export function DateRangeFilter({
   value,
   onChange,
   label = 'Filter by Date',
+  className = 'w-full space-y-2 md:flex-[1.4]',
 }: {
   value: DateRange;
   onChange: (next: DateRange) => void;
   label?: string;
+  className?: string;
 }) {
   const today = toInputDate(new Date());
   return (
-    <div className="w-full space-y-2 md:flex-[1.4]">
+    <div className={className}>
       <label className="ml-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
         <CalendarRange className="h-3 w-3" /> {label}
       </label>
