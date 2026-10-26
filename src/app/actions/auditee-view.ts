@@ -57,7 +57,7 @@ export async function getAuditeeViewData() {
   // Which findings are returned is decided by securePrisma's visibility scope.
   const user = await authorizeAction({ allowedPermissions: [NORMAL_AUDITEE_VIEW_PERMISSION] });
   try {
-    const [findings, hierarchy, branches, departments, riskLevels, statuses, followUpStatuses] = await Promise.all([
+    const [findings, hierarchy, branches, departments, districts, riskLevels, statuses, followUpStatuses] = await Promise.all([
       securePrisma.finding.findMany({
         orderBy: { createdAt: 'desc' },
       }),
@@ -66,6 +66,7 @@ export async function getAuditeeViewData() {
       }),
       prisma.branch.findMany({ orderBy: { name: 'asc' } }),
       prisma.department.findMany({ orderBy: { name: 'asc' } }),
+      prisma.district.findMany({ orderBy: { name: 'asc' } }),
       prisma.riskLevel.findMany({ orderBy: { name: 'asc' } }),
       prisma.findingStatus.findMany({ orderBy: { name: 'asc' } }),
       ensureFollowUpStatuses(),
@@ -79,6 +80,7 @@ export async function getAuditeeViewData() {
       hierarchy: formattedHierarchy,
       branches,
       departments,
+      districts,
       riskLevels,
       statuses,
       followUpStatuses,

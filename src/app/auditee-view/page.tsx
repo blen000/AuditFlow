@@ -13,7 +13,7 @@ import {
 import { AuditFindingCard } from '@/components/audit/AuditFindingCard';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Filter, Search, ShieldCheck, ChevronRight, ChevronDown, Building2, Briefcase, FilterX, Loader2, ListTree } from 'lucide-react';
+import { Filter, Search, ShieldCheck, ChevronRight, ChevronDown, Building2, Briefcase, MapPin, FilterX, Loader2, ListTree } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -42,6 +42,7 @@ function NormalAuditeeViewContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [districts, setDistricts] = useState<{ id: string; name: string }[]>([]);
   const [findings, setFindings] = useState<AuditFinding[]>([]);
   const [hierarchy, setHierarchy] = useState<AuditHierarchyNode[]>([]);
   const [allRiskLevels, setAllRiskLevels] = useState<RiskLevelData[]>([]);
@@ -52,6 +53,7 @@ function NormalAuditeeViewContent() {
   
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
   const [riskFilter, setRiskFilter] = useState<RiskLevel[]>([]);
   const [statusFilter, setStatusFilter] = useState<FindingStatus[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -76,6 +78,7 @@ function NormalAuditeeViewContent() {
         setHierarchy(data.hierarchy as any);
         setBranches(data.branches as any);
         setDepartments(data.departments as any);
+        setDistricts(data.districts as any);
         setAllRiskLevels(data.riskLevels as any);
         setAllStatuses(data.statuses as any);
         setFollowUpStatuses(data.followUpStatuses as any);
@@ -163,6 +166,7 @@ function NormalAuditeeViewContent() {
   const clearGlobalFilters = () => {
     setSelectedBranch('all');
     setSelectedDepartment('all');
+    setSelectedDistrict('all');
     setRiskFilter([]);
     setStatusFilter([]);
     setSearchQuery('');
@@ -175,6 +179,7 @@ function NormalAuditeeViewContent() {
     // match the dedicated columns and fall back to the label for legacy rows.
     const branchMatch = selectedBranch === 'all' || finding.branch === selectedBranch || finding.branchOrDepartment === selectedBranch;
     const deptMatch = selectedDepartment === 'all' || finding.department === selectedDepartment || finding.branchOrDepartment === selectedDepartment;
+    const districtMatch = selectedDistrict === 'all' || finding.district === selectedDistrict || finding.branchOrDepartment === selectedDistrict;
     const riskMatch = riskFilter.length === 0 || riskFilter.includes(finding.riskLevel);
     const statusMatch = statusFilter.length === 0 || statusFilter.includes(finding.status);
     const searchMatch = searchQuery === '' ||
@@ -187,7 +192,7 @@ function NormalAuditeeViewContent() {
 
     const dateMatch = isInDateRange(finding.findingDate ?? finding.dateCommunicated ?? finding.assignedDate, dateRange);
 
-    return branchMatch && deptMatch && riskMatch && statusMatch && searchMatch && auditorMatch && dateMatch;
+    return branchMatch && deptMatch && districtMatch && riskMatch && statusMatch && searchMatch && auditorMatch && dateMatch;
   });
 
   const hierarchicalData = useMemo(() => {
@@ -266,7 +271,7 @@ function NormalAuditeeViewContent() {
     }).filter(m => m.allFindings.length > 0);
   }, [filteredFindings, hierarchy]);
 
-  const hasActiveFilters = selectedBranch !== 'all' || selectedDepartment !== 'all' || riskFilter.length > 0 || statusFilter.length > 0 || searchQuery !== '' || auditorSearch !== '' || !!dateRange.from || !!dateRange.to;
+  const hasActiveFilters = selectedBranch !== 'all' || selectedDepartment !== 'all' || selectedDistrict !== 'all' || riskFilter.length > 0 || statusFilter.length > 0 || searchQuery !== '' || auditorSearch !== '' || !!dateRange.from || !!dateRange.to;
 
   if (isLoading) {
     return (
@@ -313,6 +318,23 @@ function NormalAuditeeViewContent() {
                     <SelectItem value="all">All Departments</SelectItem>
                     {departments.map((dept) => (
                       <SelectItem key={dept.id} value={dept.name}>{dept.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="w-full md:flex-1 space-y-2">
+                <label className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1">
+                  <MapPin className="h-3 w-3" /> Filter by District
+                </label>
+                <Select value={selectedDistrict} onValueChange={setSelectedDistrict}>
+                  <SelectTrigger className="h-11 bg-background">
+                    <SelectValue placeholder="All Districts" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Districts</SelectItem>
+                    {districts.map((d) => (
+                      <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

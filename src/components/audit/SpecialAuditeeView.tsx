@@ -79,6 +79,7 @@ export function SpecialAuditeeView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [districtFilter, setDistrictFilter] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange>({});
 
   const [viewing, setViewing] = useState<SpecialAudit | null>(null);
@@ -110,6 +111,12 @@ export function SpecialAuditeeView() {
     [audits]
   );
 
+  // Districts that special audits have been placed against.
+  const districts = useMemo(
+    () => Array.from(new Set(audits.filter((a) => a.placement === 'District' && a.placementValue).map((a) => a.placementValue))).sort(),
+    [audits]
+  );
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return audits.filter((a) => {
@@ -120,16 +127,18 @@ export function SpecialAuditeeView() {
         (a.placementValue || '').toLowerCase().includes(q);
       const categoryMatch = categoryFilter === 'all' || a.category === categoryFilter;
       const statusMatch = statusFilter === 'all' || a.status === statusFilter;
+      const districtMatch = districtFilter === 'all' || (a.placement === 'District' && a.placementValue === districtFilter);
       const dateMatch = isInDateRange(a.dateCreated, dateRange);
-      return searchMatch && categoryMatch && statusMatch && dateMatch;
+      return searchMatch && categoryMatch && statusMatch && districtMatch && dateMatch;
     });
-  }, [audits, searchQuery, categoryFilter, statusFilter, dateRange]);
+  }, [audits, searchQuery, categoryFilter, statusFilter, districtFilter, dateRange]);
 
-  const hasActiveFilters = searchQuery !== '' || categoryFilter !== 'all' || statusFilter !== 'all' || !!dateRange.from || !!dateRange.to;
+  const hasActiveFilters = searchQuery !== '' || categoryFilter !== 'all' || statusFilter !== 'all' || districtFilter !== 'all' || !!dateRange.from || !!dateRange.to;
   const clearFilters = () => {
     setSearchQuery('');
     setCategoryFilter('all');
     setStatusFilter('all');
+    setDistrictFilter('all');
     setDateRange({});
   };
 
@@ -239,6 +248,17 @@ export function SpecialAuditeeView() {
             <SelectItem value="all">All Statuses</SelectItem>
             {statuses.map((s) => (
               <SelectItem key={s.id ?? s.name} value={s.name}>{s.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={districtFilter} onValueChange={setDistrictFilter}>
+          <SelectTrigger className="bg-background lg:w-56">
+            <SelectValue placeholder="All Districts" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Districts</SelectItem>
+            {districts.map((d) => (
+              <SelectItem key={d} value={d}>{d}</SelectItem>
             ))}
           </SelectContent>
         </Select>

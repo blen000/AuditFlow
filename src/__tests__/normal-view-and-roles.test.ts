@@ -3,6 +3,7 @@ const prismaMock: any = {
   auditHierarchyNode: { findMany: jest.fn() },
   branch: { findMany: jest.fn() },
   department: { findMany: jest.fn() },
+  district: { findMany: jest.fn() },
   riskLevel: { findMany: jest.fn() },
   findingStatus: { findMany: jest.fn() },
 };
@@ -38,6 +39,7 @@ beforeEach(() => {
   prismaMock.auditHierarchyNode.findMany.mockResolvedValue([]);
   prismaMock.branch.findMany.mockResolvedValue([]);
   prismaMock.department.findMany.mockResolvedValue([]);
+  prismaMock.district.findMany.mockResolvedValue([]);
   prismaMock.riskLevel.findMany.mockResolvedValue([]);
   prismaMock.findingStatus.findMany.mockResolvedValue([]);
   secureMock.finding.findMany.mockResolvedValue([]);
