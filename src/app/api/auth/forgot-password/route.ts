@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { forgotPasswordSchema } from '@/lib/schemas';
 import { sendPasswordResetEmail } from '@/lib/emailTemplates';
 import { logSecurityEvent } from '@/lib/securityLogger';
+import { getPublicOrigin } from '@/lib/publicUrl';
 
 export const maxDuration = 10;
 
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
             },
           });
 
-          const resetUrl = `${new URL(req.url).origin}/reset-password?token=${rawToken}`;
+          const resetUrl = `${getPublicOrigin(req)}/reset-password?token=${rawToken}`;
 
           try {
             await sendPasswordResetEmail(user.email, user.fullName, resetUrl, RESET_TOKEN_TTL_MINUTES);

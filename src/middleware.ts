@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { isSafeRedirect } from '@/lib/redirect';
+import { getPublicOrigin } from '@/lib/publicUrl';
 
 const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password', '/login', '/register', '/forgot-password', '/reset-password', '/favicon.ico', '/_next', '/public'];
 const ACCESS_COOKIE_NAME = '__Secure-auth_access';
@@ -57,6 +58,15 @@ function parseToken(token: string): Record<string, any> | null {
   } catch {
     return null;
   }
+}
+
+// Redirect target on the address users reach us at (not the internal one behind the proxy).
+function publicUrl(req: NextRequest) {
+  const url = req.nextUrl.clone();
+  const origin = new URL(getPublicOrigin(req));
+  url.protocol = origin.protocol;
+  url.host = origin.host;
+  return url;
 }
 
 // ❗ Helper: Validate token expiration
@@ -118,7 +128,7 @@ function validateCallbackUrl(req: NextRequest, cspHeader: string): NextResponse 
   if (!callbackUrl || isSafeRedirect(callbackUrl, req.url)) return null;
 
   console.warn('Blocked potentially malicious redirect', { callbackUrl });
-  const url = req.nextUrl.clone();
+  const url = publicUrl(req);
   url.searchParams.delete('callbackUrl');
   const redirectResponse = NextResponse.redirect(url);
   setSecurityHeaders(redirectResponse, cspHeader);
@@ -135,7 +145,7 @@ function handleUnauthenticated(pathname: string, cspHeader: string, req: NextReq
     setSecurityHeaders(r, cspHeader);
     return r;
   }
-  const url = req.nextUrl.clone();
+  const url = publicUrl(req);
   url.pathname = '/login';
   url.searchParams.set('callbackUrl', pathname);
   const r = NextResponse.redirect(url);
@@ -156,7 +166,7 @@ function validateAccessToken(
 
   if (isInvalidOrExpired) {
     if (refreshToken) return null; // Refresh flow will re-authenticate
-    const url = req.nextUrl.clone();
+    const url = publicUrl(req);
     url.pathname = '/login';
     const r = NextResponse.redirect(url);
     setSecurityHeaders(r, cspHeader);
@@ -184,8 +194,8 @@ function checkPasswordChangeRequired(req: NextRequest, payload: Record<string, a
     return null;
   }
 
-  // Clone the incoming URL so protocol/host/port are preserved (e.g. localhost:4000).
-  const url = req.nextUrl.clone();
+  // Clone the incoming URL so protocol/host/port are preserved (see publicUrl).
+  const url = publicUrl(req);
   url.pathname = '/force-password-change';
   url.search = '';
   return NextResponse.redirect(url);
@@ -261,7 +271,7 @@ export function middleware(req: NextRequest) {
     
     if (!payload?.userId) {
       if (!refreshToken) {
-        const url = req.nextUrl.clone();
+        const url = publicUrl(req);
         url.pathname = '/login';
         const invalidRedirect = NextResponse.redirect(url);
         setSecurityHeaders(invalidRedirect, cspHeader);
@@ -269,7 +279,7 @@ export function middleware(req: NextRequest) {
       }
     } else if (isTokenExpired(payload)) {
       if (!refreshToken) {
-        const url = req.nextUrl.clone();
+        const url = publicUrl(req);
         url.pathname = '/login';
         const expiredRedirect = NextResponse.redirect(url);
         setSecurityHeaders(expiredRedirect, cspHeader);
