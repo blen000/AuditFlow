@@ -11,6 +11,7 @@ import { Search, MessageSquare, Calendar, Link as LinkIcon, FilterX, Info, Loade
 import type { AuditTypeCategory, AuditFinding } from '@/types';
 import { format } from 'date-fns';
 import { AgreementBadge } from '@/components/audit/AgreementBadge';
+import { OnTheSpotBadge } from '@/components/audit/OnTheSpotBadge';
 import { Button } from '@/components/ui/button';
 import { getCommunicationReportData } from '@/app/actions/reports';
 import { AuditableAreaAccordion, type AuditorFinding } from '@/components/audit/AuditableAreaAccordion';
@@ -58,10 +59,12 @@ function CommunicationTable({ items, mounted }: { items: AuditorFinding[]; mount
                 {mounted && finding.assignedDate ? format(new Date(finding.assignedDate as any), 'MMM d, yyyy') : '--'}
               </TableCell>
               <TableCell className="text-xs font-medium text-muted-foreground pt-4">
-                {mounted && finding.dateCommunicated ? format(new Date(finding.dateCommunicated as any), 'MMM d, yyyy') : 'Pending Response'}
+                {finding.isOnTheSpot ? 'Not required' : mounted && finding.dateCommunicated ? format(new Date(finding.dateCommunicated as any), 'MMM d, yyyy') : 'Pending Response'}
               </TableCell>
               <TableCell className="pt-4">
-                {mounted && finding.mitigationDueDate ? (
+                {finding.isOnTheSpot ? (
+                  <span className="text-xs text-muted-foreground italic">Rectified during the audit</span>
+                ) : mounted && finding.mitigationDueDate ? (
                   <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                     <Calendar className="h-3 w-3 text-accent" />
                     {format(new Date(finding.mitigationDueDate as any), 'MMM d, yyyy')}
@@ -72,7 +75,7 @@ function CommunicationTable({ items, mounted }: { items: AuditorFinding[]; mount
               </TableCell>
               <TableCell className="pt-4 pb-4">
                 <div className="space-y-2 max-w-[250px]">
-                  <AgreementBadge agreement={finding.auditeeAgreement} />
+                  {finding.isOnTheSpot ? <OnTheSpotBadge /> : <AgreementBadge agreement={finding.auditeeAgreement} />}
                   {(finding.auditeeAgreement === 'Declined' || finding.auditeeAgreement === 'Partially Agreed') && finding.auditeeResponse && (
                     <div className="p-2 rounded-md bg-muted/50 border border-muted text-[11px] leading-relaxed text-muted-foreground flex gap-2">
                       <Info className="h-3 w-3 shrink-0 mt-0.5 opacity-50" />

@@ -8,29 +8,30 @@ datasource db {
 }
 
 model User {
-  id                    String           @id @default(cuid())
+  id                    String               @id @default(cuid())
   fullName              String
-  email                 String           @unique
+  email                 String               @unique
   password              String
   roleId                String
-  status                String           @default("Active")
+  status                String               @default("Active")
   branch                String?
   department            String?
   district              String?
-  dateJoined            DateTime         @default(now())
-  requirePasswordChange Boolean          @default(true)
-  passwordLastChanged   DateTime         @default(now())
-  passwordHistory       String[]         @default([])
-  sessionVersion        Int              @default(1)
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  dateJoined            DateTime             @default(now())
+  requirePasswordChange Boolean              @default(true)
+  passwordLastChanged   DateTime             @default(now())
+  passwordHistory       String[]             @default([])
+  sessionVersion        Int                  @default(1)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
   uploads               FileAttachment[]
   sessions              Session[]
   passwordResetTokens   PasswordResetToken[]
   notifications         Notification[]
-  auditorFindings       AuditFinding[]   @relation("AuditorFindings")
-  auditeeFindings       AuditFinding[]   @relation("AuditeeFindings")
-  role                  Role             @relation(fields: [roleId], references: [id])
+  auditorFindings       AuditFinding[]       @relation("AuditorFindings")
+  auditeeFindings       AuditFinding[]       @relation("AuditeeFindings")
+  advisoryActivities    AdvisoryActivity[]
+  role                  Role                 @relation(fields: [roleId], references: [id])
 }
 
 model Session {
@@ -167,6 +168,7 @@ model AuditFinding {
   collaboratingWith         String?
   hierarchyNodeId           String
   isClosed                  Boolean            @default(false)
+  isOnTheSpot               Boolean            @default(false)
   followUpStatus            String?            @default("Pending")
   auditorId                 String?
   auditeeId                 String?
@@ -177,6 +179,22 @@ model AuditFinding {
   auditee                   User?              @relation("AuditeeFindings", fields: [auditeeId], references: [id])
   attachments               FileAttachment[]
   notifications             Notification[]
+}
+
+/// Advisory or consulting audit activity: the findings raised, the auditor's
+/// recommendation and the branch action plan (reported per quarter).
+model AdvisoryActivity {
+  id             String   @id @default(cuid())
+  activityDate   DateTime
+  findings       String[] @default([])
+  recommendation String
+  actionPlan     String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  createdBy      User?    @relation(fields: [createdById], references: [id])
+
+  @@index([activityDate])
 }
 
 model FileAttachment {
@@ -194,38 +212,38 @@ model FileAttachment {
 }
 
 model SpecialAudit {
-  id                    String                   @id @default(cuid())
-  shortSummary          String
-  placement             String
-  placementValue        String
-  categoryId            String?
-  amountInvolved        Float
-  recovered             Float
-  pending               Float
-  actionDisciplinary    String
-  gapWitnessed          String
-  correctiveActionTaken String
-  auditCause            String?
-  auditEffect           String?
-  recommendation        String?
-  dateCreated           DateTime                 @default(now())
-  status                String                   @default("Open")
-  followUpStatus        String                   @default("Pending")
-  progressUpdates       Json?
-  auditeeResponse       String?
-  auditeeResponseDate   DateTime?
-  auditeeAgreement      String                   @default("Pending")
-  mitigationDueDate     DateTime?
-  verbalComm            Json?
-  writtenComm           Json?
-  esc1                  Json?
-  esc2                  Json?
+  id                      String                   @id @default(cuid())
+  shortSummary            String
+  placement               String
+  placementValue          String
+  categoryId              String?
+  amountInvolved          Float
+  recovered               Float
+  pending                 Float
+  actionDisciplinary      String
+  gapWitnessed            String
+  correctiveActionTaken   String
+  auditCause              String?
+  auditEffect             String?
+  recommendation          String?
+  dateCreated             DateTime                 @default(now())
+  status                  String                   @default("Open")
+  followUpStatus          String                   @default("Pending")
+  progressUpdates         Json?
+  auditeeResponse         String?
+  auditeeResponseDate     DateTime?
+  auditeeAgreement        String                   @default("Pending")
+  mitigationDueDate       DateTime?
+  verbalComm              Json?
+  writtenComm             Json?
+  esc1                    Json?
+  esc2                    Json?
   followUpRecommendations String?
-  isClosed              Boolean                  @default(false)
-  forwardingHistory     Json?
-  collaboratingWith     String?
-  category              SpecialFindingCategory?  @relation(fields: [categoryId], references: [id])
-  individuals           SpecialAuditIndividual[]
+  isClosed                Boolean                  @default(false)
+  forwardingHistory       Json?
+  collaboratingWith       String?
+  category                SpecialFindingCategory?  @relation(fields: [categoryId], references: [id])
+  individuals             SpecialAuditIndividual[]
 }
 
 model SpecialAuditIndividual {
@@ -260,7 +278,7 @@ model SecurityAuditLog {
 
 model LoginAttempt {
   id            String    @id @default(cuid())
-  identifier    String    // Email or IP address
+  identifier    String // Email or IP address
   attempts      Int       @default(0)
   lockedUntil   DateTime?
   lastAttemptAt DateTime  @default(now())
@@ -271,20 +289,19 @@ model LoginAttempt {
 }
 
 model Notification {
-  id        String   @id @default(cuid())
+  id        String        @id @default(cuid())
   userId    String
   title     String
   message   String
-  type      String   // 'info', 'warning', 'alert'
-  read      Boolean  @default(false)
+  type      String // 'info', 'warning', 'alert'
+  read      Boolean       @default(false)
   findingId String?
-  metadata  Json?    // For storing additional info like remaining days
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metadata  Json? // For storing additional info like remaining days
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   finding   AuditFinding? @relation(fields: [findingId], references: [id])
 
   @@index([userId])
   @@index([createdAt])
 }
-

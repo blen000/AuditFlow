@@ -30,7 +30,7 @@ export function suggestNextNumber(nodes: NodeLike[], parent: NodeLike | null): s
 export function parseTitleList(text: string): string[] {
   return text
     .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:[-*•]|\d+\.\d+(?:\.\d+)*[.)]?|\d+[.)])\s+/, '').trim())
+    .map((line) => line.replace(/^\s*(?:[-*•➢►▪●◦]|\d+\.\d+(?:\.\d+)*[.)]?|\d+[.)])\s+/, '').trim())
     .filter(Boolean);
 }
 

@@ -9,13 +9,18 @@ import { authorizeAction } from '@/lib/authorization';
 export async function getConsolidatedReportData() {
   await authorizeAction({ allowedPermissions: ['reports_consolidated_access'] });
   try {
-    const [findings, hierarchy] = await Promise.all([
+    const [findings, hierarchy, branches, departments, districts, statuses] = await Promise.all([
       prisma.auditFinding.findMany({
         orderBy: { createdAt: 'desc' },
       }),
       prisma.auditHierarchyNode.findMany({
         orderBy: [{ level: 'asc' }, { number: 'asc' }],
       }),
+      prisma.branch.findMany({ orderBy: { name: 'asc' } }),
+      prisma.department.findMany({ orderBy: { name: 'asc' } }),
+      prisma.district.findMany({ orderBy: { name: 'asc' } }),
+      // The Status List maintained in Settings.
+      prisma.findingStatus.findMany({ orderBy: { name: 'asc' } }),
     ]);
 
     return {
@@ -27,6 +32,10 @@ export async function getConsolidatedReportData() {
         ...node,
         customFields: (node.customFields as any[]) || []
       })),
+      branches,
+      departments,
+      districts,
+      statuses,
     };
   } catch (error) {
     console.error('Failed to fetch consolidated report data:', error);

@@ -91,6 +91,7 @@ async function getFindingsWithUpcomingDeadlines(today: Date) {
       status: {
         notIn: ['Closed', 'Resolved'],
       },
+      isOnTheSpot: false,
     },
     include: {
       auditee: true,

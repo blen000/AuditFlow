@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   UserPlus,
   Star,
-  ShieldAlert
+  ShieldAlert,
+  Lightbulb
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -99,6 +100,20 @@ export function SidebarNav({ permissions = [], role = '' }: SidebarNavProps) {
                   >
                     <FileWarning />
                     <span>Log Special Audit</span>
+                  </SidebarMenuButton>
+                </Link>
+              </SidebarMenuItem>
+            )}
+
+            {hasPermission('advisory_activities_access') && (
+              <SidebarMenuItem>
+                <Link href="/advisory-activities">
+                  <SidebarMenuButton
+                    isActive={pathname === '/advisory-activities'}
+                    tooltip="Log Advisory Activity"
+                  >
+                    <Lightbulb />
+                    <span>Log Advisory Activity</span>
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>

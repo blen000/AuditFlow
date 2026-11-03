@@ -21,7 +21,9 @@ type DashboardStatsProps = {
 export function DashboardStats({ findings, specialAudits }: DashboardStatsProps) {
   const total = findings.length;
   const highRisk = findings.filter((f) => f.riskLevel === 'High').length;
-  const active = findings.filter((f) => f.status !== 'Closed').length;
+  // On the Spot findings were rectified during the audit, so they are never active issues.
+  const onTheSpot = findings.filter((f) => f.isOnTheSpot).length;
+  const active = findings.filter((f) => f.status !== 'Closed' && !f.isOnTheSpot).length;
   
   // New Enhanced Metrics
   const uniqueBranches = new Set(findings.map(f => f.branchOrDepartment)).size;
@@ -37,7 +39,7 @@ export function DashboardStats({ findings, specialAudits }: DashboardStatsProps)
       title: 'Total Findings',
       value: total,
       icon: FileText,
-      description: 'Logged in current cycle',
+      description: onTheSpot > 0 ? `${onTheSpot} rectified on the spot` : 'Logged in current cycle',
       color: 'text-primary',
     },
     {

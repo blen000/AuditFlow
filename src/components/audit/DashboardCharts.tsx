@@ -30,6 +30,7 @@ import {
 } from 'recharts';
 import { Tooltip, Legend } from 'recharts';
 import type { AuditFinding, SpecialAudit, AuditHierarchyNode } from '@/types';
+import { ON_THE_SPOT_LABEL } from '@/lib/onTheSpot';
 import { 
   format, 
   startOfMonth, 
@@ -59,6 +60,7 @@ const STATUS_COLORS: Record<string, string> = {
   'Partially Rectified': '#f59e0b',
   'Referred': '#2563eb',
   'Action Plan': '#7c3aed',
+  [ON_THE_SPOT_LABEL]: '#0d9488',
 };
 
 export function DashboardCharts({ findings, specialAudits, hierarchy, selectedPeriod, followUpStatuses = [] }: DashboardChartsProps) {
@@ -88,14 +90,20 @@ export function DashboardCharts({ findings, specialAudits, hierarchy, selectedPe
 
   // Status Lifecycle
   const statusCounts = findings.reduce((acc: Record<string, number>, finding) => {
-    const statusKey = finding.followUpStatus || followUpStatuses[0]?.name || 'Pending';
+    const statusKey = finding.isOnTheSpot
+      ? ON_THE_SPOT_LABEL
+      : finding.followUpStatus || followUpStatuses[0]?.name || 'Pending';
     acc[statusKey] = (acc[statusKey] || 0) + 1;
     return acc;
   }, {});
 
-  const followUpStatusNames = followUpStatuses.length > 0
-    ? followUpStatuses.map((item) => item.name)
-    : ['Pending', 'Rectified', 'Partially Rectified', 'Referred', 'Action Plan'];
+  const followUpStatusNames = [
+    ...(followUpStatuses.length > 0
+      ? followUpStatuses.map((item) => item.name)
+      : ['Pending', 'Rectified', 'Partially Rectified', 'Referred', 'Action Plan']),
+    // Shown only when present, so findings rectified during the audit still add up to 100%.
+    ...(statusCounts[ON_THE_SPOT_LABEL] ? [ON_THE_SPOT_LABEL] : []),
+  ];
 
   const fallbackColors = ['#94a3b8', '#16a34a', '#f59e0b', '#2563eb', '#7c3aed', '#0f766e', '#b45309'];
 

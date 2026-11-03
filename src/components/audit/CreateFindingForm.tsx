@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useFieldArray, Control } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch, Control } from 'react-hook-form';
 import * as z from 'zod';
 import {
   Form,
@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import {
   Popover,
   PopoverContent,
@@ -40,7 +41,7 @@ import { orderHierarchyAsTree } from '@/lib/hierarchy';
 import { useRouter } from 'next/navigation';
 import { Separator } from '../ui/separator';
 import PageHeader from '../layout/PageHeader';
-import { PlusCircle, Trash2, ShieldCheck, ChevronDown, Layers, FileText, CalendarIcon, Timer, Info, Search, Settings2, Loader2 } from 'lucide-react';
+import { PlusCircle, Trash2, ShieldCheck, ChevronDown, Layers, FileText, CalendarIcon, Timer, Info, Search, Settings2, Loader2, Zap } from 'lucide-react';
 import { useState, useMemo, useEffect } from 'react';
 import { Badge } from '../ui/badge';
 import { ScrollArea } from '../ui/scroll-area';
@@ -52,7 +53,7 @@ import { useToast } from '@/hooks/use-toast';
 
 const leafFindingSchema = z.object({
   title: z.string(),
-  details: z.string().min(20, 'Finding details must be at least 20 characters.'),
+  details: z.string(),
   riskLevel: z.string({ required_error: 'Select a risk level.' }),
   branch: z.string().optional().or(z.literal('')),
   department: z.string().optional().or(z.literal('')),
@@ -70,6 +71,12 @@ const leafFindingSchema = z.object({
   reportingPeriod: z.string().optional(),
   tatDays: z.coerce.number().min(1).optional(),
   dynamicValues: z.record(z.any()).optional(),
+  isOnTheSpot: z.boolean().default(false),
+}).superRefine((f, ctx) => {
+  // On the Spot findings were rectified during the audit, so the narrative is optional.
+  if (!f.isOnTheSpot && f.details.trim().length < 20) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['details'], message: 'Finding details must be at least 20 characters.' });
+  }
 });
 
 const formSchema = z.object({
@@ -111,6 +118,7 @@ export function CreateFindingForm() {
         involvedAmounts: [],
         tatDays: 15,
         dynamicValues: {},
+        isOnTheSpot: false,
       }],
     },
   });
@@ -185,9 +193,12 @@ export function CreateFindingForm() {
       
       const result = await submitFindings(values);
       if (result.success) {
+        const onTheSpotCount = values.findings.filter(f => f.isOnTheSpot).length;
         toast({
           title: "Mission Logged",
-          description: "Audit findings have been successfully committed to the database."
+          description: onTheSpotCount > 0
+            ? `Audit findings have been committed. ${onTheSpotCount} On the Spot finding(s) are kept for reports and skip the Auditee View follow-up.`
+            : "Audit findings have been successfully committed to the database."
         });
         router.push('/auditee-view');
       } else {
@@ -356,6 +367,7 @@ export function CreateFindingForm() {
                       involvedAmounts: [],
                       tatDays: 15,
                       dynamicValues: {},
+                      isOnTheSpot: false,
                     })}
                   >
                     <PlusCircle className="mr-2 h-4 w-4" />
@@ -447,8 +459,51 @@ function LeafDetailFields({
   auditors: Auditor[];
   selectedNode?: AuditHierarchyNode;
 }) {
+  const isOnTheSpot = useWatch({ control, name: `${prefix}.isOnTheSpot` as any });
+  const optionalHint = isOnTheSpot
+    ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Optional)</span>
+    : null;
+
   return (
     <div className="space-y-8">
+      <FormField
+        control={control}
+        name={`${prefix}.isOnTheSpot` as any}
+        render={({ field }) => (
+          <FormItem
+            className={cn(
+              "flex flex-row items-center justify-between gap-4 rounded-lg border p-4 space-y-0 transition-colors",
+              field.value && "border-teal-500/50 bg-teal-500/5"
+            )}
+          >
+            <div className="space-y-1">
+              <FormLabel className="flex items-center gap-2 text-sm font-bold">
+                <Zap className={cn("h-4 w-4", field.value ? "text-teal-600" : "text-muted-foreground")} />
+                On the Spot
+              </FormLabel>
+              <FormDescription className="text-xs">
+                {field.value
+                  ? "Rectified during the audit. Recorded as On the Spot for reports, with no auditee response or follow-up."
+                  : "Turn on if this gap was identified and rectified during the audit itself."}
+              </FormDescription>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className={cn("text-xs font-bold uppercase", field.value ? "text-teal-700" : "text-muted-foreground")}>
+                {field.value ? 'On' : 'Off'}
+              </span>
+              <FormControl>
+                <Switch
+                  checked={!!field.value}
+                  onCheckedChange={field.onChange}
+                  aria-label="On the Spot"
+                  className="data-[state=unchecked]:bg-muted-foreground/50 data-[state=checked]:bg-teal-600 shadow-inner"
+                />
+              </FormControl>
+            </div>
+          </FormItem>
+        )}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div className="space-y-4">
           <h4 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
@@ -676,7 +731,7 @@ function LeafDetailFields({
           name={`${prefix}.details` as any}
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Narrative Explanation</FormLabel>
+              <FormLabel>Narrative Explanation{optionalHint}</FormLabel>
               <FormControl><Textarea className="h-24 resize-none" placeholder="Elaborate on the control gap or discrepancy observed..." {...field} /></FormControl>
               <FormMessage />
             </FormItem>
@@ -694,7 +749,7 @@ function LeafDetailFields({
               name={`${prefix}.auditCause` as any}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Root Cause</FormLabel>
+                  <FormLabel>Root Cause{optionalHint}</FormLabel>
                   <FormControl><Textarea className="h-20 resize-none text-xs" {...field} /></FormControl>
                 </FormItem>
               )}
@@ -704,7 +759,7 @@ function LeafDetailFields({
               name={`${prefix}.auditEffect` as any}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Business Effect</FormLabel>
+                  <FormLabel>Business Effect{optionalHint}</FormLabel>
                   <FormControl><Textarea className="h-20 resize-none text-xs" {...field} /></FormControl>
                 </FormItem>
               )}
@@ -715,7 +770,7 @@ function LeafDetailFields({
             name={`${prefix}.recommendation` as any}
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Auditor's Recommendation</FormLabel>
+                <FormLabel>Auditor's Recommendation{optionalHint}</FormLabel>
                 <FormControl><Textarea className="h-20 resize-none text-xs" placeholder="Suggested remedial measures..." {...field} /></FormControl>
               </FormItem>
             )}

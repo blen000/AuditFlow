@@ -3,7 +3,7 @@ import type { PermissionKey } from '@/lib/permissions';
 
 export type RiskLevel = 'High' | 'Medium' | 'Low' | string;
 export type FindingStatus = string;
-export type AuditeeAgreement = 'Pending' | 'Agreed' | 'Declined' | 'Partially Agreed';
+export type AuditeeAgreement = 'Pending' | 'Agreed' | 'Declined' | 'Partially Agreed' | 'Not Applicable';
 
 export type AuditTypeCategory = 'Branch' | 'District' | 'Division' | 'Department' | 'Chief' | 'CEO' | 'Board';
 
@@ -108,6 +108,8 @@ export type AuditFinding = {
   esc1?: CommunicationEntry[];
   esc2?: CommunicationEntry[];
   followUpRecommendations?: string;
+  // Identified and rectified during the audit; excluded from the follow-up workflow.
+  isOnTheSpot?: boolean;
   isClosed?: boolean;
   // Forwarding & Collaboration
   collaboratingWith?: string;
@@ -245,6 +247,17 @@ export type User = {
   dateJoined: string;
   branch?: string;
   district?: string;
+};
+
+export type AdvisoryActivity = {
+  id: string;
+  activityDate: string;
+  findings: string[];
+  recommendation: string;
+  actionPlan?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type Permission = PermissionKey;

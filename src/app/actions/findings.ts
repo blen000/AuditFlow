@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { authorizeAction, enforceBusinessRules, effectivePermissionsFor, findingScopeFor } from '@/lib/authorization';
 import { submitFindingsSchema } from '@/lib/schemas';
+import { isOnTheSpot, onTheSpotWorkflowValues, withoutWorkflowFields } from '@/lib/onTheSpot';
+
+const ON_THE_SPOT_LOCKED = 'On the Spot findings were rectified during the audit and do not go through follow-up.';
 
 /**
  * Fetches all necessary metadata for the audit logging form.
@@ -151,6 +154,14 @@ export async function updateFinding(
     });
     if (!existing) return { success: false, error: 'Finding not found' };
 
+    // The On the Spot flag is fixed at creation, and such findings take no workflow
+    // updates: only an auditor's correction of the recorded details is accepted.
+    delete data.isOnTheSpot;
+    if (isOnTheSpot(existing)) {
+      if (intent !== 'edit') return { success: false, error: ON_THE_SPOT_LOCKED };
+      data = withoutWorkflowFields(data);
+    }
+
     // ❗ Enforce Maker-Checker if trying to close a finding
     if (data.status === 'Closed' || data.status === 'Mitigated') {
       const rules = await enforceBusinessRules('close', user, existing);
@@ -207,6 +218,7 @@ export async function submitFindings(data: any) {
     const createdFindings = await prisma.$transaction(
       findings.map((f: any) => {
         const branchOrDepartment = [f.branch, f.department, f.district].filter(Boolean).join(' - ');
+        const findingDate = f.findingDate && new Date(f.findingDate) <= new Date() ? new Date(f.findingDate) : new Date();
         return prisma.auditFinding.create({
           data: {
             title: f.title,
@@ -227,7 +239,7 @@ export async function submitFindings(data: any) {
             // Assignment date is always the real date the case was assigned; the
             // (possibly backdated) date the finding occurred is stored separately.
             assignedDate: new Date(),
-            findingDate: f.findingDate && new Date(f.findingDate) <= new Date() ? new Date(f.findingDate) : new Date(),
+            findingDate,
             rectificationDate: f.rectificationDate ? new Date(f.rectificationDate) : null,
             tatDays: f.tatDays || 15,
             reportingPeriod: f.reportingPeriod || null,
@@ -235,13 +247,16 @@ export async function submitFindings(data: any) {
             dynamicValues: f.dynamicValues || {},
             auditorId: user.id, // ❗ Bind current user as the Auditor
             auditeeId: f.auditeeId, // ❗ Explicitly bound if provided
+            // Rectified during the audit: stored already closed, outside the follow-up workflow.
+            ...(f.isOnTheSpot ? onTheSpotWorkflowValues(findingDate) : {}),
           }
         });
       })
     );
 
     // ❗ Trigger notifications for newly registered findings
-    for (const finding of createdFindings) {
+    // On the Spot findings need no auditee response, so no one is asked for one.
+    for (const finding of createdFindings.filter(f => !isOnTheSpot(f))) {
       const deadline = new Date(finding.assignedDate || new Date());
       deadline.setDate(deadline.getDate() + (finding.tatDays || 15));
 
@@ -314,6 +329,9 @@ export async function respondToFinding(findingId: string, data: {
   });
 
   try {
+    const existing = await prisma.auditFinding.findUnique({ where: { id: findingId } });
+    if (isOnTheSpot(existing)) return { success: false, error: ON_THE_SPOT_LOCKED };
+
     await prisma.auditFinding.update({
       where: { id: findingId },
       data: {

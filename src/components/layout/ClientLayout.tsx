@@ -39,6 +39,7 @@ function getFirstAllowedPathForUser(role: string | undefined, rawPermissions: st
   if (AUDIT_REPORTS_HUB_PERMISSIONS.some((p) => effectivePermissions.includes(p))) return '/reports';
   if (effectivePermissions.includes('findings_new_access')) return '/findings/new';
   if (effectivePermissions.includes('special_audits_new_access')) return '/special-audits/new';
+  if (effectivePermissions.includes('advisory_activities_access')) return '/advisory-activities';
   if (effectivePermissions.includes('users_manage_access')) return '/users';
   if (effectivePermissions.includes('roles_manage_access')) return '/roles';
   if (effectivePermissions.includes('register_user_access')) return '/register';
@@ -57,9 +58,11 @@ function getRequiredPermissionsForPath(pathname: string): PermissionKey[] {
   if (pathname.startsWith('/findings/respond')) return ['auditee_view_auditee_response'];
   if (pathname.startsWith('/findings/new')) return ['findings_new_access'];
   if (pathname.startsWith('/special-audits/new')) return ['special_audits_new_access'];
+  if (pathname.startsWith('/advisory-activities')) return ['advisory_activities_access'];
 
   if (pathname.startsWith('/reports/consolidated')) return ['reports_consolidated_access'];
   if (pathname.startsWith('/reports/frequency')) return ['reports_frequency_access'];
+  if (pathname.startsWith('/reports/advisory')) return ['reports_advisory_access'];
   if (pathname.startsWith('/assignments')) return ['reports_assignments_access'];
   if (pathname.startsWith('/communications')) return ['reports_communications_access'];
   if (pathname.startsWith('/special-audits')) return ['reports_special_audits_access', 'special_audits_new_access'];

@@ -60,7 +60,7 @@ export const roleSchema = z.object({
 export const findingSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   category: z.string().optional(),
-  details: z.string().min(1, 'Details are required'),
+  details: z.string().optional().default(''),
   riskLevel: z.string().min(1, 'Risk level is required'),
   branch: z.union([z.string(), z.null()]).optional().transform(val => val === '' ? null : val),
   department: z.union([z.string(), z.null()]).optional().transform(val => val === '' ? null : val),
@@ -80,6 +80,12 @@ export const findingSchema = z.object({
   dynamicValues: z.record(z.any()).optional(),
   auditorId: z.string().optional(),
   auditeeId: z.string().optional(),
+  isOnTheSpot: z.boolean().optional().default(false),
+}).superRefine((f, ctx) => {
+  // Details are optional only for On the Spot findings (rectified during the audit).
+  if (!f.isOnTheSpot && !f.details.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['details'], message: 'Details are required' });
+  }
 });
 
 export const submitFindingsSchema = z.object({
@@ -163,4 +169,16 @@ export const followUpStatusSchema = z.object({
 
 export const specialFindingCategorySchema = z.object({
   name: z.string().min(1),
+});
+
+// --- Advisory / Consulting Activity Schemas ---
+
+export const advisoryActivitySchema = z.object({
+  activityDate: z.coerce.date({ invalid_type_error: 'Activity date is required.' }),
+  findings: z
+    .array(z.string())
+    .transform(list => list.map(f => f.trim()).filter(Boolean))
+    .pipe(z.array(z.string()).min(1, 'Add at least one audit finding.')),
+  recommendation: z.string().trim().min(1, 'Recommendation is required.'),
+  actionPlan: z.string().trim().optional().transform(val => val || null),
 });

@@ -41,8 +41,9 @@ export default async function RespondToFindingPage({ params }: { params: Promise
   // ❗ Use securePrisma to enforce object-level authorization (IDOR protection)
   const finding = await securePrisma.finding.findUnique({ where: { id } });
 
-  if (!finding) {
-    // If not found or access denied (securePrisma returns null if scoped query fails), 
+  // On the Spot findings take no auditee response, so they are not respondable.
+  if (!finding || finding.isOnTheSpot) {
+    // If not found or access denied (securePrisma returns null if scoped query fails),
     // we return 404 to avoid leaking existence of findings user can't see.
     notFound();
   }

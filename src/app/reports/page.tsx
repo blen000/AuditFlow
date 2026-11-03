@@ -9,7 +9,8 @@ import {
   ArrowRight,
   MessageSquare,
   BarChart3,
-  Layers
+  Layers,
+  Lightbulb
 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -54,6 +55,14 @@ const reportModules = [
     href: '/special-audits',
     buttonText: 'View Special Reports',
     requiredPermission: 'reports_special_audits_access',
+  },
+  {
+    title: 'Advisory Activities Report',
+    description: 'Summary of advisory or consulting audit activities: findings raised, recommendations and each unit\'s action plan.',
+    icon: Lightbulb,
+    href: '/reports/advisory',
+    buttonText: 'View Advisory Report',
+    requiredPermission: 'reports_advisory_access',
   },
 ];
 

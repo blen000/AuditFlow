@@ -12,8 +12,15 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Printer, ShieldCheck, Loader2, Info, Scale, AlertCircle, CircleDollarSign, CheckCircle2, User, FileDown, FileText, ChevronDown, FileJson } from 'lucide-react';
-import type { AuditFinding, AuditHierarchyNode } from '@/types';
+import { Printer, ShieldCheck, Loader2, Info, Scale, AlertCircle, CircleDollarSign, CheckCircle2, User, FileDown, FileText, ChevronDown, FileJson, Building2, Briefcase, MapPin, FilterX } from 'lucide-react';
+import type { AuditFinding, AuditHierarchyNode, Branch, Department, District, StatusData } from '@/types';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { getConsolidatedReportData } from '@/app/actions/reports';
 import { Badge } from '@/components/ui/badge';
@@ -27,14 +34,31 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { DateRangeFilter } from '@/components/audit/DateRangeFilter';
 import { describeRange, isInDateRange, type DateRange } from '@/lib/period';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import {
+  DEFAULT_REPORT_SCOPE,
+  SCOPE_ALL,
+  SCOPE_ANY,
+  describeReportScope,
+  matchesReportScope,
+  unitColumnLabels,
+  type ReportScope,
+} from '@/lib/reportScope';
+import { ON_THE_SPOT_LABEL } from '@/lib/onTheSpot';
+
+const ALL_STATUSES = 'all';
+import { exportElementToPdf, exportElementToWord } from '@/lib/reportExport';
 
 export default function ConsolidatedReportPage() {
   const reportRef = useRef<HTMLDivElement>(null);
   const [allFindings, setFindings] = useState<AuditFinding[]>([]);
   const [range, setRange] = useState<DateRange>({});
   const [hierarchy, setHierarchy] = useState<AuditHierarchyNode[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [scope, setScope] = useState<ReportScope>(DEFAULT_REPORT_SCOPE);
+  const [statuses, setStatuses] = useState<StatusData[]>([]);
+  const [selectedStatus, setSelectedStatus] = useState<string>(ALL_STATUSES);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -44,6 +68,10 @@ export default function ConsolidatedReportPage() {
         const data = await getConsolidatedReportData();
         setFindings(data.findings as any);
         setHierarchy(data.hierarchy as any);
+        setBranches(data.branches as any);
+        setDepartments(data.departments as any);
+        setDistricts(data.districts as any);
+        setStatuses(data.statuses as any);
       } catch (error) {
         console.error('Error loading consolidated report:', error);
       } finally {
@@ -57,38 +85,7 @@ export default function ConsolidatedReportPage() {
     if (!reportRef.current) return;
     setIsExporting(true);
     try {
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-        windowWidth: reportRef.current.scrollWidth,
-        windowHeight: reportRef.current.scrollHeight,
-      });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const imgProps = pdf.getImageProperties(imgData);
-      const margin = 10;
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      const usableWidth = pdfWidth - margin * 2;
-      const usableHeight = pdfHeight - margin * 2;
-      const scaledHeight = (imgProps.height * usableWidth) / imgProps.width;
-      
-      let heightLeft = scaledHeight;
-      let position = 0;
-
-      pdf.addImage(imgData, 'PNG', margin, margin, usableWidth, scaledHeight);
-      heightLeft -= usableHeight;
-
-      while (heightLeft > 0) {
-        position = heightLeft - scaledHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', margin, position + margin, usableWidth, scaledHeight);
-        heightLeft -= usableHeight;
-      }
-
-      pdf.save(`Consolidated-Activity-Report-${new Date().toISOString().split('T')[0]}.pdf`);
+      await exportElementToPdf(reportRef.current, `Consolidated-Activity-Report-${new Date().toISOString().split('T')[0]}.pdf`);
     } catch (error) {
       console.error('PDF Export Error:', error);
     } finally {
@@ -99,54 +96,8 @@ export default function ConsolidatedReportPage() {
   const handleExportWord = () => {
     if (!reportRef.current) return;
     setIsExporting(true);
-    
     try {
-      const content = reportRef.current.innerHTML;
-      const styles = `
-        <style>
-          @page { size: A4 portrait; margin: 15mm; }
-          html, body { width: 100%; margin: 0; padding: 0; }
-          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #000; background: #fff; }
-          .export-report { width: 100%; max-width: 100%; box-sizing: border-box; }
-          .export-report table { border-collapse: collapse; width: 100%; table-layout: fixed; word-break: break-word; }
-          .export-report th, .export-report td { border: 1px solid black; padding: 8px; text-align: left; font-size: 9pt; white-space: normal; }
-          .export-report thead { display: table-header-group; }
-          .export-report tfoot { display: table-footer-group; }
-          .export-report tr { page-break-inside: avoid; break-inside: avoid; }
-          .export-report h1 { color: #8B5CF6; font-size: 18pt; text-align: center; text-transform: uppercase; font-weight: bold; margin: 0 0 12px; }
-          .export-report h2 { font-size: 14pt; text-align: center; margin: 0 0 20px; text-transform: uppercase; }
-          .export-report h3 { font-size: 12pt; font-weight: bold; margin: 24px 0 12px; text-transform: uppercase; border-bottom: 1px solid #eee; }
-          .export-report .font-mono { font-family: 'Courier New', Courier, monospace; }
-          .export-report .text-primary { color: #8B5CF6; }
-          .export-report .text-center { text-align: center; }
-          .export-report .uppercase { text-transform: uppercase; }
-          .export-report .font-bold { font-weight: bold; }
-          .export-report .underline { text-decoration: underline; }
-          .export-report .italic { font-style: italic; }
-          .export-report .avoid-page-break { page-break-inside: avoid; break-inside: avoid; }
-        </style>
-      `;
-
-      const header = `
-        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-        <head><meta charset='utf-8'>${styles}</head><body>
-        <div class="export-report">
-      `;
-      const footer = "</body></html>";
-      const sourceHTML = header + content + '</div>' + footer;
-      
-      const blob = new Blob(['\ufeff', sourceHTML], {
-        type: 'application/msword'
-      });
-      
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `Consolidated-Activity-Report-${new Date().toISOString().split('T')[0]}.doc`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      exportElementToWord(reportRef.current, `Consolidated-Activity-Report-${new Date().toISOString().split('T')[0]}.doc`);
     } catch (error) {
       console.error('Word Export Error:', error);
     } finally {
@@ -154,10 +105,53 @@ export default function ConsolidatedReportPage() {
     }
   };
 
-  const findings = useMemo(
-    () => allFindings.filter(f => isInDateRange((f.findingDate || f.assignedDate || (f as any).createdAt) as any, range)),
-    [allFindings, range]
+  const scopeLookups = useMemo(() => ({
+    departmentNames: new Set(departments.map(d => d.name)),
+    districtNames: new Set(districts.map(d => d.name)),
+    branchNames: new Set(branches.map(b => b.name)),
+    districtByBranch: new Map(branches.map(b => [b.name, b.district])),
+  }), [departments, districts, branches]);
+
+  const isSpecific = (value: string) => value !== SCOPE_ANY && value !== SCOPE_ALL;
+
+  // Only offer branches that belong to the selected district.
+  const branchOptions = useMemo(
+    () => isSpecific(scope.district) ? branches.filter(b => b.district === scope.district) : branches,
+    [branches, scope.district]
   );
+
+  const updateScope = (key: keyof ReportScope) => (value: string) => {
+    setScope(prev => {
+      const next = { ...prev, [key]: value };
+      if (key === 'district' && isSpecific(value) && isSpecific(prev.branch)
+          && scopeLookups.districtByBranch.get(prev.branch) !== value) {
+        next.branch = SCOPE_ANY;
+      }
+      return next;
+    });
+  };
+
+  // The Status List from Settings; On the Spot is a built-in status set when the finding is logged.
+  const statusOptions = useMemo(
+    () => statuses.map(s => s.name).filter(name => name !== ON_THE_SPOT_LABEL),
+    [statuses]
+  );
+
+  const findings = useMemo(() => {
+    const matchesStatus = (f: AuditFinding) =>
+      selectedStatus === ALL_STATUSES
+      || (selectedStatus === ON_THE_SPOT_LABEL ? !!f.isOnTheSpot : f.status === selectedStatus);
+    return allFindings.filter(f =>
+      isInDateRange((f.findingDate || f.assignedDate || (f as any).createdAt) as any, range)
+      && matchesReportScope(f, scope, scopeLookups)
+      && matchesStatus(f)
+    );
+  }, [allFindings, range, scope, scopeLookups, selectedStatus]);
+
+  const appliedFilters = [
+    ...describeReportScope(scope),
+    ...(selectedStatus === ALL_STATUSES ? [] : [`Status: ${selectedStatus}`]),
+  ];
 
   // Group findings by hierarchy node ID
   const findingsByNode = useMemo(() => {
@@ -200,6 +194,8 @@ export default function ConsolidatedReportPage() {
 
       if (!hasContent) return null;
 
+      const columnLabels = unitColumnLabels(nodeFindings, scopeLookups);
+
       return (
         <div key={node.id} className="space-y-4">
           {/* Hierarchical Heading */}
@@ -230,7 +226,7 @@ export default function ConsolidatedReportPage() {
                 <TableHeader>
                   <TableRow className="bg-muted/50 hover:bg-muted/50 border-b-2 border-black divide-x-2 divide-black">
                     <TableHead className="w-12 text-center font-black text-black uppercase text-[10px] h-12">S.N</TableHead>
-                    <TableHead className="min-w-[140px] font-black text-black uppercase text-[10px]">Name of branch</TableHead>
+                    <TableHead className="min-w-[140px] font-black text-black uppercase text-[10px]">{columnLabels.name}</TableHead>
                     
                     {/* Dynamic Columns from Hierarchy Settings */}
                     {node.customFields?.map(cf => (
@@ -241,7 +237,7 @@ export default function ConsolidatedReportPage() {
 
                     <TableHead className="min-w-[200px] font-black text-black uppercase text-[10px]">Findings / Observations</TableHead>
                     <TableHead className="min-w-[220px] font-black text-black uppercase text-[10px]">Impact / Recommendation</TableHead>
-                    <TableHead className="w-28 text-center font-black text-black uppercase text-[10px]">Branches Response</TableHead>
+                    <TableHead className="w-28 text-center font-black text-black uppercase text-[10px]">{columnLabels.response}</TableHead>
                     <TableHead className="w-24 text-center font-black text-black uppercase text-[10px]">Status</TableHead>
                     <TableHead className="w-20 text-center font-black text-black uppercase text-[10px]">Risk Level</TableHead>
                   </TableRow>
@@ -290,6 +286,9 @@ export default function ConsolidatedReportPage() {
                       </TableCell>
 
                       <TableCell className="text-center align-top pt-4">
+                        {finding.isOnTheSpot ? (
+                          <span className="text-[10px] font-medium normal-case text-muted-foreground">Not required</span>
+                        ) : (
                         <div className="space-y-2">
                           <span className={cn(
                             "text-[10px] font-black uppercase tracking-tighter px-2 py-0.5 rounded-sm border",
@@ -305,14 +304,26 @@ export default function ConsolidatedReportPage() {
                             </p>
                           )}
                         </div>
+                        )}
                       </TableCell>
 
                       <TableCell className="text-center align-top pt-4">
-                        <span className="text-[10px] font-black uppercase text-black">
-                          {finding.followUpStatus || 'Pending'}
-                        </span>
-                        {finding.status && (
-                          <p className="mt-1 text-[9px] font-medium normal-case text-muted-foreground">Workflow: {finding.status}</p>
+                        {finding.isOnTheSpot ? (
+                          <>
+                            <span className="text-[10px] font-black uppercase tracking-tighter px-2 py-0.5 rounded-sm border bg-teal-100 text-teal-800 border-teal-300">
+                              {ON_THE_SPOT_LABEL}
+                            </span>
+                            <p className="mt-2 text-[9px] font-medium normal-case text-muted-foreground">Rectified during the audit</p>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[10px] font-black uppercase text-black">
+                              {finding.followUpStatus || 'Pending'}
+                            </span>
+                            {finding.status && (
+                              <p className="mt-1 text-[9px] font-medium normal-case text-muted-foreground">Workflow: {finding.status}</p>
+                            )}
+                          </>
                         )}
                       </TableCell>
 
@@ -352,6 +363,7 @@ export default function ConsolidatedReportPage() {
   }
 
   const totalFindingsCount = findings.length;
+  const onTheSpotCount = findings.filter(f => f.isOnTheSpot).length;
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
@@ -401,9 +413,65 @@ export default function ConsolidatedReportPage() {
       
       <main className="flex-1 p-4 sm:p-6 md:p-12 print:p-0">
         <div className="mx-auto mb-6 max-w-full rounded-lg border bg-card p-4 print:hidden">
-          <p className="mb-3 text-[10px] font-bold uppercase tracking-widest text-primary">Report Period</p>
-          <DateRangeFilter value={range} onChange={setRange} />
-          <p className="mt-3 text-xs text-muted-foreground">{findings.length} of {allFindings.length} findings in range. Leave blank for the whole reporting history.</p>
+          <p className="mb-3 text-[10px] font-bold uppercase tracking-widest text-primary">Report Scope</p>
+          <div className="flex flex-col items-end gap-4 md:flex-row">
+            {([
+              { key: 'department', label: 'Department', plural: 'Departments', icon: Briefcase, options: departments },
+              { key: 'district', label: 'District', plural: 'Districts', icon: MapPin, options: districts },
+              { key: 'branch', label: 'Branch', plural: 'Branches', icon: Building2, options: branchOptions },
+            ] as const).map(({ key, label, plural, icon: Icon, options }) => (
+              <div key={key} className="w-full space-y-2 md:flex-1">
+                <label className="ml-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <Icon className="h-3 w-3" /> Filter by {label}
+                </label>
+                <Select value={scope[key]} onValueChange={updateScope(key)}>
+                  <SelectTrigger className="h-11 bg-background">
+                    <SelectValue placeholder="No filter" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={SCOPE_ANY}>No filter</SelectItem>
+                    <SelectItem value={SCOPE_ALL}>All {plural} only</SelectItem>
+                    {options.map((o) => (
+                      <SelectItem key={o.id ?? o.name} value={o.name}>{o.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+
+            <div className="w-full space-y-2 md:flex-1">
+              <label className="ml-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                <CheckCircle2 className="h-3 w-3" /> Filter by Status
+              </label>
+              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                <SelectTrigger className="h-11 bg-background">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_STATUSES}>All Statuses</SelectItem>
+                  {statusOptions.map((name) => (
+                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                  ))}
+                  <SelectItem value={ON_THE_SPOT_LABEL}>{ON_THE_SPOT_LABEL}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {appliedFilters.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-11 text-muted-foreground"
+                onClick={() => { setScope(DEFAULT_REPORT_SCOPE); setSelectedStatus(ALL_STATUSES); }}
+              >
+                <FilterX className="mr-2 h-4 w-4" /> Clear
+              </Button>
+            )}
+          </div>
+          <div className="mt-4">
+            <DateRangeFilter value={range} onChange={setRange} />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">{findings.length} of {allFindings.length} findings match the selected scope. "No filter" includes everything; "All … only" limits the report to that kind of unit. Leave the dates blank for the whole reporting history.</p>
         </div>
         <div 
           ref={reportRef}
@@ -421,11 +489,27 @@ export default function ConsolidatedReportPage() {
                 ? `Activity Report for the period ${describeRange(range)}`
                 : `Activity Report - all periods up to ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`}
             </h2>
+            {appliedFilters.length > 0 && (
+              <p className="text-sm font-bold uppercase tracking-wide text-muted-foreground">
+                {appliedFilters.join(' | ')}
+              </p>
+            )}
+            {totalFindingsCount > 0 && (
+              <p className="text-xs font-bold uppercase tracking-wide text-foreground">
+                Total findings: {totalFindingsCount} | Requiring follow-up: {totalFindingsCount - onTheSpotCount} | {ON_THE_SPOT_LABEL} (rectified): {onTheSpotCount}
+              </p>
+            )}
           </div>
 
           {/* Hierarchical Content */}
           <div className="space-y-2">
-            {hierarchy.length > 0 ? renderHierarchy() : (
+            {hierarchy.length > 0 && findings.length === 0 && allFindings.length > 0 ? (
+              <div className="py-32 text-center border-2 border-dashed rounded-xl bg-muted/5">
+                <Info className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-20" />
+                <h3 className="text-lg font-bold text-muted-foreground uppercase">No Findings Match the Selected Scope</h3>
+                <p className="text-muted-foreground text-xs mt-1">Adjust the department, district, branch or period filters.</p>
+              </div>
+            ) : hierarchy.length > 0 ? renderHierarchy() : (
               <div className="py-32 text-center border-2 border-dashed rounded-xl bg-muted/5">
                 <Info className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-20" />
                 <h3 className="text-lg font-bold text-muted-foreground uppercase">No Audit Data Found</h3>

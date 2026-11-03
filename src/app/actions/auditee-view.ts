@@ -58,7 +58,9 @@ export async function getAuditeeViewData() {
   const user = await authorizeAction({ allowedPermissions: [NORMAL_AUDITEE_VIEW_PERMISSION] });
   try {
     const [findings, hierarchy, branches, departments, districts, riskLevels, statuses, followUpStatuses] = await Promise.all([
+      // On the Spot findings were rectified during the audit; they never enter auditee follow-up.
       securePrisma.finding.findMany({
+        where: { isOnTheSpot: false },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.auditHierarchyNode.findMany({

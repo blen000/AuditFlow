@@ -137,6 +137,7 @@ export default function LoginPage() {
         if (AUDIT_REPORTS_HUB_PERMISSIONS.some((p) => effectivePermissions.includes(p))) return '/reports';
         if (effectivePermissions.includes('findings_new_access')) return '/findings/new';
         if (effectivePermissions.includes('special_audits_new_access')) return '/special-audits/new';
+        if (effectivePermissions.includes('advisory_activities_access')) return '/advisory-activities';
         if (effectivePermissions.includes('users_manage_access')) return '/users';
         if (effectivePermissions.includes('roles_manage_access')) return '/roles';
         if (effectivePermissions.includes('register_user_access')) return '/register';

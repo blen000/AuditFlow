@@ -127,6 +127,12 @@ export const PERMISSION_DEFINITIONS = [
     description: 'Initiate a special audit investigation.',
     group: 'Core Actions',
   },
+  {
+    key: 'advisory_activities_access',
+    label: 'Log Advisory Activity',
+    description: "Record advisory or consulting audit activities: findings, recommendation and the unit's action plan.",
+    group: 'Core Actions',
+  },
 
   // Administration (sidebar)
   {
@@ -183,6 +189,12 @@ export const PERMISSION_DEFINITIONS = [
     key: 'reports_special_audits_access',
     label: 'Special Audit Reports',
     description: 'Review specialized audit missions including monetary reconciliation and discipline actions.',
+    group: 'Audit Reports Hub',
+  },
+  {
+    key: 'reports_advisory_access',
+    label: 'Advisory Activities Report',
+    description: 'Summary of advisory or consulting audit activities with recommendations and action plans.',
     group: 'Audit Reports Hub',
   },
 
@@ -320,13 +332,14 @@ export const AUDITEE_VIEW_PAGE_PERMISSIONS: PermissionKey[] = [
 const LEGACY_PERMISSION_MAP: Record<string, PermissionKey[]> = {
   auditee_view_readonly: ['auditee_view_normal'],
   audit_read: ['dashboard_access', 'auditee_view_access'],
-  audit_write: ['findings_new_access', 'special_audits_new_access'],
+  audit_write: ['findings_new_access', 'special_audits_new_access', 'advisory_activities_access'],
   reports_read: [
     'reports_consolidated_access',
     'reports_frequency_access',
     'reports_assignments_access',
     'reports_communications_access',
     'reports_special_audits_access',
+    'reports_advisory_access',
   ],
   settings_manage: [
     // Administration pages
@@ -399,6 +412,7 @@ export const AUDIT_REPORTS_HUB_PERMISSIONS: PermissionKey[] = [
   'reports_assignments_access',
   'reports_communications_access',
   'reports_special_audits_access',
+  'reports_advisory_access',
 ];
 
 export const SYSTEM_SETTINGS_PERMISSIONS: PermissionKey[] = [
