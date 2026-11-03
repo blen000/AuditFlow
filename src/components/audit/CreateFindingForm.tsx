@@ -68,6 +68,7 @@ const leafFindingSchema = z.object({
     amount: z.coerce.number().min(0, 'Amount must be positive.'),
   })).optional(),
   findingDate: z.date().optional(),
+  rectificationDate: z.date().optional(),
   reportingPeriod: z.string().optional(),
   tatDays: z.coerce.number().min(1).optional(),
   dynamicValues: z.record(z.any()).optional(),
@@ -76,6 +77,12 @@ const leafFindingSchema = z.object({
   // On the Spot findings were rectified during the audit, so the narrative is optional.
   if (!f.isOnTheSpot && f.details.trim().length < 20) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['details'], message: 'Finding details must be at least 20 characters.' });
+  }
+  if (f.isOnTheSpot && !f.rectificationDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['rectificationDate'], message: 'Select the rectification date.' });
+  }
+  if (f.isOnTheSpot && f.rectificationDate && f.findingDate && f.rectificationDate < f.findingDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['rectificationDate'], message: 'Cannot be before the finding date.' });
   }
 });
 
@@ -190,6 +197,8 @@ export function CreateFindingForm() {
           title: selectedNode.title
         }));
       }
+      // A rectification date picked before On the Spot was switched off must not reach a regular finding.
+      values.findings = values.findings.map(f => (f.isOnTheSpot ? f : { ...f, rectificationDate: undefined }));
       
       const result = await submitFindings(values);
       if (result.success) {
@@ -460,6 +469,7 @@ function LeafDetailFields({
   selectedNode?: AuditHierarchyNode;
 }) {
   const isOnTheSpot = useWatch({ control, name: `${prefix}.isOnTheSpot` as any });
+  const findingDate = useWatch({ control, name: `${prefix}.findingDate` as any }) as Date | undefined;
   const optionalHint = isOnTheSpot
     ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Optional)</span>
     : null;
@@ -608,6 +618,37 @@ function LeafDetailFields({
                 </FormItem>
               )}
             />
+            {isOnTheSpot && (
+              <FormField
+                control={control}
+                name={`${prefix}.rectificationDate` as any}
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Rectification Date</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button variant={"outline"} className={cn("w-full h-9 pl-3 text-left font-normal text-xs", !field.value && "text-muted-foreground")}>
+                            {field.value ? format(field.value, "MMM d, yyyy") : <span>Date</span>}
+                            <CalendarIcon className="ml-auto h-3 w-3 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          disabled={(date) => date > new Date() || (!!findingDate && date < findingDate)}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={control}
               name={`${prefix}.tatDays` as any}

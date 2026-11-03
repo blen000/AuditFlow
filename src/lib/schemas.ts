@@ -86,6 +86,15 @@ export const findingSchema = z.object({
   if (!f.isOnTheSpot && !f.details.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['details'], message: 'Details are required' });
   }
+  // An On the Spot rectification happened during the audit: not in the future, not before the finding.
+  if (f.isOnTheSpot && f.rectificationDate) {
+    const rectified = new Date(f.rectificationDate);
+    if (isNaN(rectified.getTime()) || rectified > new Date()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['rectificationDate'], message: 'Rectification date cannot be in the future' });
+    } else if (f.findingDate && rectified < new Date(f.findingDate)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['rectificationDate'], message: 'Rectification date cannot be before the finding date' });
+    }
+  }
 });
 
 export const submitFindingsSchema = z.object({

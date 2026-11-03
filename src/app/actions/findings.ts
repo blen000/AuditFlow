@@ -248,7 +248,9 @@ export async function submitFindings(data: any) {
             auditorId: user.id, // ❗ Bind current user as the Auditor
             auditeeId: f.auditeeId, // ❗ Explicitly bound if provided
             // Rectified during the audit: stored already closed, outside the follow-up workflow.
-            ...(f.isOnTheSpot ? onTheSpotWorkflowValues(findingDate) : {}),
+            ...(f.isOnTheSpot
+              ? onTheSpotWorkflowValues(findingDate, f.rectificationDate ? new Date(f.rectificationDate) : findingDate)
+              : {}),
           }
         });
       })
