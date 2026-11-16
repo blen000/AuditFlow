@@ -42,9 +42,11 @@ import { format } from 'date-fns';
 import { getFindingFormData, updateFinding } from '@/app/actions/findings';
 import { useToast } from '@/hooks/use-toast';
 
+const MIN_DETAILS_LENGTH = 20;
+
 const formSchema = z.object({
   title: z.string(),
-  details: z.string().min(20, 'Finding details must be at least 20 characters.'),
+  details: z.string(),
   riskLevel: z.string({ required_error: 'Select a risk level.' }),
   branch: z.string().optional().or(z.literal('')),
   department: z.string().optional().or(z.literal('')),
@@ -61,11 +63,26 @@ const formSchema = z.object({
   dynamicValues: z.record(z.any()).optional(),
 });
 
+// Details are optional on an On the Spot finding (rectified during the audit), as when it was logged.
+const schemaFor = (onTheSpot: boolean) =>
+  formSchema.superRefine((values, ctx) => {
+    const details = values.details.trim();
+    if (onTheSpot ? details.length > 0 && details.length < MIN_DETAILS_LENGTH : details.length < MIN_DETAILS_LENGTH) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['details'],
+        message: `Finding details must be at least ${MIN_DETAILS_LENGTH} characters.`,
+      });
+    }
+  });
+
 type EditFindingFormProps = {
   finding: AuditFinding;
+  /** In-app page to go back to after saving (defaults to the Auditee View). */
+  returnTo?: string;
 };
 
-export function EditFindingForm({ finding }: EditFindingFormProps) {
+export function EditFindingForm({ finding, returnTo = '/auditee-view' }: EditFindingFormProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
@@ -77,7 +94,7 @@ export function EditFindingForm({ finding }: EditFindingFormProps) {
   const [auditors, setAuditors] = useState<Auditor[]>([]);
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(schemaFor(!!finding.isOnTheSpot)),
     defaultValues: {
       title: finding.title,
       details: finding.details,
@@ -144,7 +161,7 @@ export function EditFindingForm({ finding }: EditFindingFormProps) {
           title: "Changes Saved",
           description: "The audit finding has been successfully updated in the database."
         });
-        router.push('/auditee-view');
+        router.push(returnTo);
       } else {
         toast({
           variant: "destructive",

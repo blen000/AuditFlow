@@ -10,7 +10,8 @@ import {
   MessageSquare,
   BarChart3,
   Layers,
-  Lightbulb
+  Lightbulb,
+  Zap
 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -23,6 +24,14 @@ const reportModules = [
     href: '/reports/consolidated',
     buttonText: 'View Consolidated Report',
     requiredPermission: 'reports_consolidated_access',
+  },
+  {
+    title: 'On the Spot Findings Report',
+    description: 'Findings identified and rectified during the audit itself. Kept out of the consolidated report; authorized users can edit or delete them here.',
+    icon: Zap,
+    href: '/reports/on-the-spot',
+    buttonText: 'View On the Spot Report',
+    requiredPermission: 'reports_on_the_spot_access',
   },
   {
     title: 'Findings Frequency Analysis',

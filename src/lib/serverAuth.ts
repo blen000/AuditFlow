@@ -17,8 +17,10 @@ const CSRF_COOKIE_NAME = '__Secure-csrf_token';
 
 // Session constraints
 const ACCESS_TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour for development stability
-const REFRESH_TOKEN_EXPIRY_DAYS = 7;
-const IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 1 hour idle timeout
+export const REFRESH_TOKEN_EXPIRY_DAYS = 7;
+// Server-side idle limit. The browser signs the user out sooner (NEXT_PUBLIC_SESSION_TIMEOUT_MS,
+// 30 min by default) and refreshes the session while the user is active, so this is the backstop.
+export const IDLE_TIMEOUT_MS = 60 * 60 * 1000;
 
 function base64url(buf: Buffer) {
   return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -139,128 +141,81 @@ export function setAuthCookies(res: NextResponse, accessToken: string, refreshTo
   });
 }
 
-export async function getUserFromRequest(req: Request) {
-  try {
-    const cookiesList = req.headers.get('cookie')?.split(';').map(s => s.trim()) || [];
-    const accessToken = cookiesList.find(c => c.startsWith(`${ACCESS_COOKIE_NAME}=`))?.split('=')[1];
-    
-    if (!accessToken) return null;
-    
-    const payload = verifyToken(accessToken);
-    if (!payload || !payload.userId || !payload.sessionId) return null;
-
-    const userAgent = req.headers.get('user-agent') || 'unknown';
-    const rawIp = req.headers.get('x-forwarded-for')?.split(',')[0] || req.headers.get('x-real-ip') || '127.0.0.1';
-    const ipAddress = cleanIp(rawIp);
-
-    // Fetch session + user + role.permissions from DB on every request.
-    // IMPORTANT: permissions are NOT stored in the JWT. Authorization decisions
-    // in authorization.ts read user.role.permissions from this result, so
-    // permission changes take effect immediately without session invalidation.
-    const session = await prisma.session.findUnique({
-      where: { id: payload.sessionId },
-      include: { user: { include: { role: true } } }
-    });
-
-    if (!session) return null;
-
-    // Reject sessions for inactive accounts immediately
-    if (session.user.status !== 'Active') {
-      await prisma.session.delete({ where: { id: session.id } });
-      return null;
-    }
-
-    // Session version checks intentionally omitted to avoid unexpected logouts
-
-  if (Date.now() > session.expiresAt.getTime()) {
-    await prisma.session.delete({ where: { id: session.id } });
-    await logSecurityEvent('AUTH_LOGOUT', {
-      userId: session.userId,
-      email: session.user.email,
-      action: 'Session expired (refresh token lifetime exceeded)',
-    });
-    return null;
-  }
-
-    // Idle timeout check
-    if (Date.now() - session.lastActiveAt.getTime() > IDLE_TIMEOUT_MS) {
-      await prisma.session.delete({ where: { id: session.id } });
-      await logSecurityEvent('AUTH_LOGOUT', {
-        userId: session.userId,
-        email: session.user.email,
-        action: 'Session expired due to inactivity',
-      });
-      return null;
-    }
-
-    // Update last activity
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { lastActiveAt: new Date() }
-    });
-
-    return session.user;
-  } catch (e) {
-    return null;
-  }
-}
-
-export async function getUserFromCookiesServer() {
-  const ck = await cookies();
-  const accessToken = ck.get(ACCESS_COOKIE_NAME)?.value;
+/**
+ * Resolves the signed-in user from an access token, enforcing the session rules
+ * held in the database (account active, absolute lifetime, idle timeout) and
+ * recording activity. Returns null when the user is not signed in.
+ *
+ * Database errors are deliberately NOT swallowed: a transient outage must surface
+ * as a server error, not as "signed out" (which would log the user out of every tab).
+ */
+async function resolveSessionUser(accessToken: string | undefined) {
   if (!accessToken) return null;
 
   const payload = verifyToken(accessToken);
   if (!payload || !payload.userId || !payload.sessionId) return null;
 
-  // Fingerprint binding (user-agent + IP) is best-effort only.
-  const h = await headers();
-  const userAgent = h.get('user-agent') || 'unknown';
-  const rawIp = h.get('x-forwarded-for')?.split(',')[0] || h.get('x-real-ip') || '127.0.0.1';
-  const ipAddress = cleanIp(rawIp);
-
-  // See getUserFromRequest for the rationale: permissions are DB-fresh per request.
+  // Permissions are NOT stored in the JWT. Authorization decisions in
+  // authorization.ts read user.role.permissions from this result, so permission
+  // changes take effect immediately without session invalidation.
   const session = await prisma.session.findUnique({
     where: { id: payload.sessionId },
     include: { user: { include: { role: true } } }
   });
-
   if (!session) return null;
 
-  // Reject sessions for inactive accounts immediately
-  if (session.user.status !== 'Active') {
-    await prisma.session.delete({ where: { id: session.id } });
+  const endReason = sessionEndReason(session);
+  if (endReason) {
+    await endSession(session, endReason);
     return null;
   }
 
-  // Session version checks omitted to prevent unexpected logout behavior
-
-  if (Date.now() > session.expiresAt.getTime()) {
-    await prisma.session.delete({ where: { id: session.id } });
-    await logSecurityEvent('AUTH_LOGOUT', {
-      userId: session.userId,
-      email: session.user.email,
-      action: 'Session expired (refresh token lifetime exceeded)',
-    });
-    return null;
-  }
-  
-  if (Date.now() - session.lastActiveAt.getTime() > IDLE_TIMEOUT_MS) {
-    await prisma.session.delete({ where: { id: session.id } });
-    await logSecurityEvent('AUTH_LOGOUT', {
-      userId: session.userId,
-      email: session.user.email,
-      action: 'Session expired due to inactivity',
-    });
-    return null;
-  }
-
-  await prisma.session.update({
+  // updateMany: the session may have been removed by a parallel request (e.g. a
+  // logout in another tab) since it was read; that must not crash this request.
+  await prisma.session.updateMany({
     where: { id: session.id },
     data: { lastActiveAt: new Date() }
   });
 
   return session.user;
+}
+
+type SessionWithUser = { id: string; userId: string; expiresAt: Date; lastActiveAt: Date; user: { email: string; status: string } };
+
+/** Why a stored session may no longer be used, or null when it is still valid. */
+export function sessionEndReason(session: Pick<SessionWithUser, 'expiresAt' | 'lastActiveAt' | 'user'>, now = Date.now()): string | null {
+  if (session.user.status !== 'Active') return 'Account is not active';
+  if (now > session.expiresAt.getTime()) return 'Session expired (refresh token lifetime exceeded)';
+  if (now - session.lastActiveAt.getTime() > IDLE_TIMEOUT_MS) return 'Session expired due to inactivity';
+  return null;
+}
+
+/** Removes a session that has ended. Safe to call from parallel requests. */
+export async function endSession(session: SessionWithUser, reason: string) {
+  const { count } = await prisma.session.deleteMany({ where: { id: session.id } });
+  // Log once, from whichever request actually removed it.
+  if (count > 0 && session.user.status === 'Active') {
+    await logSecurityEvent('AUTH_LOGOUT', {
+      userId: session.userId,
+      email: session.user.email,
+      action: reason,
+    });
+  }
+}
+
+function readCookie(req: Request, name: string) {
+  const cookiesList = req.headers.get('cookie')?.split(';').map(s => s.trim()) || [];
+  const entry = cookiesList.find(c => c.startsWith(`${name}=`));
+  return entry ? entry.slice(name.length + 1) : undefined;
+}
+
+export async function getUserFromRequest(req: Request) {
+  return resolveSessionUser(readCookie(req, ACCESS_COOKIE_NAME));
+}
+
+export async function getUserFromCookiesServer() {
+  const ck = await cookies();
+  return resolveSessionUser(ck.get(ACCESS_COOKIE_NAME)?.value);
 }
 
 export async function invalidateSession(sessionId: string) {

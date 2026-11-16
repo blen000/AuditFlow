@@ -10,6 +10,16 @@ import type { AuditHierarchyNode } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { AddEditAuditNodeDialog } from '@/components/audit/AddEditAuditNodeDialog';
 import { Badge } from '@/components/ui/badge';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { getHierarchy, createHierarchyNode, createHierarchyNodes, updateHierarchyNode, deleteHierarchyNode } from '@/app/actions/settings';
 
@@ -22,6 +32,8 @@ export default function AuditStructurePage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNode, setEditingNode] = useState<AuditHierarchyNode | null>(null);
   const [targetParent, setTargetParent] = useState<AuditHierarchyNode | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AuditHierarchyNode | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -55,7 +67,10 @@ export default function AuditStructurePage() {
     setIsDialogOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    setIsDeleting(true);
     try {
       const result = await deleteHierarchyNode(id);
       if (result.success) {
@@ -64,8 +79,11 @@ export default function AuditStructurePage() {
       } else {
         toast({ variant: 'destructive', title: 'Cannot delete this level', description: result.error });
       }
+      setDeleteTarget(null);
     } catch (error) {
       toast({ variant: 'destructive', title: 'Removal Failed', description: 'Please try again.' });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -189,7 +207,7 @@ export default function AuditStructurePage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(node)}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(node.id)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(node)} aria-label={`Delete level ${node.number}`}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
@@ -219,6 +237,31 @@ export default function AuditStructurePage() {
         parent={targetParent}
         hierarchy={hierarchy}
       />
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && !isDeleting && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete hierarchy level {deleteTarget?.number}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &quot;{deleteTarget?.title}&quot; and its custom fields will be permanently removed from the audit structure.
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={isDeleting}
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

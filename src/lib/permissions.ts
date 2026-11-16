@@ -168,6 +168,12 @@ export const PERMISSION_DEFINITIONS = [
     group: 'Audit Reports Hub',
   },
   {
+    key: 'reports_on_the_spot_access',
+    label: 'On the Spot Findings Report',
+    description: 'Findings identified and rectified during the audit, with edit and delete for authorized users.',
+    group: 'Audit Reports Hub',
+  },
+  {
     key: 'reports_frequency_access',
     label: 'Findings Frequency Analysis',
     description: 'Detailed breakdown of irregularities across branches with prevalence metrics.',
@@ -335,6 +341,7 @@ const LEGACY_PERMISSION_MAP: Record<string, PermissionKey[]> = {
   audit_write: ['findings_new_access', 'special_audits_new_access', 'advisory_activities_access'],
   reports_read: [
     'reports_consolidated_access',
+    'reports_on_the_spot_access',
     'reports_frequency_access',
     'reports_assignments_access',
     'reports_communications_access',
@@ -408,6 +415,7 @@ export function withAdminPermissions(
 
 export const AUDIT_REPORTS_HUB_PERMISSIONS: PermissionKey[] = [
   'reports_consolidated_access',
+  'reports_on_the_spot_access',
   'reports_frequency_access',
   'reports_assignments_access',
   'reports_communications_access',

@@ -1,72 +1,67 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import crypto from 'crypto';
-import { cookies, headers } from 'next/headers';
-import { signToken, setAuthCookies, verifyToken } from '@/lib/serverAuth';
-import { logSecurityEvent } from '@/lib/securityLogger';
+import { cookies } from 'next/headers';
+import { signToken, setAuthCookies, sessionEndReason, endSession, REFRESH_TOKEN_EXPIRY_DAYS } from '@/lib/serverAuth';
 import { isPasswordExpired } from '@/lib/passwordUtils';
 
-export async function POST(req: Request) {
+/**
+ * Rotates the refresh token and issues a new access token. The browser calls this
+ * periodically while the user is active, so an active session never runs out.
+ */
+export async function POST() {
   try {
     const ck = await cookies();
     const refreshToken = ck.get('__Secure-auth_refresh')?.value;
-    
+
     if (!refreshToken) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Find session in DB
     const session = await prisma.session.findUnique({
       where: { refreshToken },
       include: { user: true }
     });
-
-    if (!session || Date.now() > session.expiresAt.getTime()) {
+    if (!session) {
       return NextResponse.json({ success: false, error: 'Session expired' }, { status: 401 });
     }
 
-    // Context validation - fingerprint removed to avoid false rejections
-    const h = await headers();
-    const userAgent = h.get('user-agent') || 'unknown';
-    const rawIp = h.get('x-forwarded-for')?.split(',')[0] || h.get('x-real-ip') || '127.0.0.1';
-    const ipAddress = rawIp.split(':')[0];
+    // Same rules as every other request: an idle, expired or deactivated session
+    // cannot be revived by refreshing it.
+    const endReason = sessionEndReason(session);
+    if (endReason) {
+      await endSession(session, endReason);
+      return NextResponse.json({ success: false, error: 'Session expired' }, { status: 401 });
+    }
 
-    // Rotate tokens
     const newRefreshToken = crypto.randomBytes(32).toString('hex');
     const newCsrfToken = crypto.randomBytes(32).toString('hex');
-    const newExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    const updatedSession = await prisma.session.update({
-      where: { id: session.id },
+    // Rotate only if the token is still the one we read, so two refreshes racing
+    // with the same token cannot both succeed.
+    const { count } = await prisma.session.updateMany({
+      where: { id: session.id, refreshToken },
       data: {
         refreshToken: newRefreshToken,
-        expiresAt: newExpiresAt,
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000),
         lastActiveAt: new Date(),
-        // version increment removed to avoid JWT/session mismatch
       }
     });
+    if (count === 0) {
+      return NextResponse.json({ success: false, error: 'Session already refreshed' }, { status: 409 });
+    }
 
     const needsPasswordChange = session.user.requirePasswordChange || isPasswordExpired(session.user.passwordLastChanged);
 
-    const accessToken = signToken({ 
-      userId: session.userId, 
-      sessionId: updatedSession.id, 
+    const accessToken = signToken({
+      userId: session.userId,
+      sessionId: session.id,
       csrfToken: newCsrfToken,
       requirePasswordChange: needsPasswordChange
     });
 
     const res = NextResponse.json({ success: true });
     setAuthCookies(res, accessToken, newRefreshToken);
-    
-    // Optional: Log token refresh for high-security environments
-    /*
-    await logSecurityEvent('SENSITIVE_OP', {
-      userId: session.userId,
-      email: session.user.email,
-      action: 'Session token refreshed',
-    });
-    */
-    
     return res;
   } catch (error) {
     console.error('Refresh token error:', error);

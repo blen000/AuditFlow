@@ -131,16 +131,14 @@ export default function ConsolidatedReportPage() {
     });
   };
 
-  // The Status List from Settings; On the Spot is a built-in status set when the finding is logged.
+  // The Status List from Settings. On the Spot findings are reported separately (/reports/on-the-spot).
   const statusOptions = useMemo(
     () => statuses.map(s => s.name).filter(name => name !== ON_THE_SPOT_LABEL),
     [statuses]
   );
 
   const findings = useMemo(() => {
-    const matchesStatus = (f: AuditFinding) =>
-      selectedStatus === ALL_STATUSES
-      || (selectedStatus === ON_THE_SPOT_LABEL ? !!f.isOnTheSpot : f.status === selectedStatus);
+    const matchesStatus = (f: AuditFinding) => selectedStatus === ALL_STATUSES || f.status === selectedStatus;
     return allFindings.filter(f =>
       isInDateRange((f.findingDate || f.assignedDate || (f as any).createdAt) as any, range)
       && matchesReportScope(f, scope, scopeLookups)
@@ -286,9 +284,6 @@ export default function ConsolidatedReportPage() {
                       </TableCell>
 
                       <TableCell className="text-center align-top pt-4">
-                        {finding.isOnTheSpot ? (
-                          <span className="text-[10px] font-medium normal-case text-muted-foreground">Not required</span>
-                        ) : (
                         <div className="space-y-2">
                           <span className={cn(
                             "text-[10px] font-black uppercase tracking-tighter px-2 py-0.5 rounded-sm border",
@@ -304,26 +299,14 @@ export default function ConsolidatedReportPage() {
                             </p>
                           )}
                         </div>
-                        )}
                       </TableCell>
 
                       <TableCell className="text-center align-top pt-4">
-                        {finding.isOnTheSpot ? (
-                          <>
-                            <span className="text-[10px] font-black uppercase tracking-tighter px-2 py-0.5 rounded-sm border bg-teal-100 text-teal-800 border-teal-300">
-                              {ON_THE_SPOT_LABEL}
-                            </span>
-                            <p className="mt-2 text-[9px] font-medium normal-case text-muted-foreground">Rectified during the audit</p>
-                          </>
-                        ) : (
-                          <>
-                            <span className="text-[10px] font-black uppercase text-black">
-                              {finding.followUpStatus || 'Pending'}
-                            </span>
-                            {finding.status && (
-                              <p className="mt-1 text-[9px] font-medium normal-case text-muted-foreground">Workflow: {finding.status}</p>
-                            )}
-                          </>
+                        <span className="text-[10px] font-black uppercase text-black">
+                          {finding.followUpStatus || 'Pending'}
+                        </span>
+                        {finding.status && (
+                          <p className="mt-1 text-[9px] font-medium normal-case text-muted-foreground">Workflow: {finding.status}</p>
                         )}
                       </TableCell>
 
@@ -363,7 +346,6 @@ export default function ConsolidatedReportPage() {
   }
 
   const totalFindingsCount = findings.length;
-  const onTheSpotCount = findings.filter(f => f.isOnTheSpot).length;
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
@@ -452,7 +434,6 @@ export default function ConsolidatedReportPage() {
                   {statusOptions.map((name) => (
                     <SelectItem key={name} value={name}>{name}</SelectItem>
                   ))}
-                  <SelectItem value={ON_THE_SPOT_LABEL}>{ON_THE_SPOT_LABEL}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -496,7 +477,7 @@ export default function ConsolidatedReportPage() {
             )}
             {totalFindingsCount > 0 && (
               <p className="text-xs font-bold uppercase tracking-wide text-foreground">
-                Total findings: {totalFindingsCount} | Requiring follow-up: {totalFindingsCount - onTheSpotCount} | {ON_THE_SPOT_LABEL} (rectified): {onTheSpotCount}
+                Total findings: {totalFindingsCount}
               </p>
             )}
           </div>

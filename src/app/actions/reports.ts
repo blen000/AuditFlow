@@ -10,7 +10,9 @@ export async function getConsolidatedReportData() {
   await authorizeAction({ allowedPermissions: ['reports_consolidated_access'] });
   try {
     const [findings, hierarchy, branches, departments, districts, statuses] = await Promise.all([
+      // On the Spot findings have their own report (/reports/on-the-spot).
       prisma.auditFinding.findMany({
+        where: { isOnTheSpot: false },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.auditHierarchyNode.findMany({

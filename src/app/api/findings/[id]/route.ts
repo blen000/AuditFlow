@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { authorizeRoute } from '@/lib/authorization';
-import { revalidatePath } from 'next/cache';
+import { deleteFindingEverywhere } from '@/lib/findingDeletion';
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,21 +14,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   if (auth instanceof NextResponse) return auth;
 
   try {
-    // Remove any file attachments linked to this finding to avoid orphaned records.
-    await prisma.fileAttachment.deleteMany({ where: { findingId: id } });
-
-    // Delete the finding itself
-    await prisma.auditFinding.delete({ where: { id } });
-
-    // Revalidate important paths so the UI updates for server-side rendered pages
-    try {
-      revalidatePath('/auditee-view');
-      revalidatePath('/');
-    } catch (e) {
-      // revalidation is best-effort; continue even if it fails
-      console.warn('Revalidation failed:', e);
-    }
-
+    await deleteFindingEverywhere(id);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Failed to delete finding:', error);

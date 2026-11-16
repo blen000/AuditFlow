@@ -3,6 +3,10 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
+/** Mark on-screen-only parts of a report (e.g. row action menus) to leave them out of exports. */
+export const EXPORT_EXCLUDE_ATTR = 'data-export-exclude';
+const isExcluded = (el: Element) => el.hasAttribute?.(EXPORT_EXCLUDE_ATTR) ?? false;
+
 /** Renders a report element to an A4 portrait PDF, splitting it across pages. */
 export async function exportElementToPdf(element: HTMLElement, fileName: string) {
   const canvas = await html2canvas(element, {
@@ -12,6 +16,7 @@ export async function exportElementToPdf(element: HTMLElement, fileName: string)
     backgroundColor: '#ffffff',
     windowWidth: element.scrollWidth,
     windowHeight: element.scrollHeight,
+    ignoreElements: isExcluded,
   });
   const imgData = canvas.toDataURL('image/png');
   const pdf = new jsPDF('p', 'mm', 'a4');
@@ -72,7 +77,9 @@ export function exportElementToWord(element: HTMLElement, fileName: string) {
     <head><meta charset='utf-8'>${WORD_STYLES}</head><body>
     <div class="export-report">
   `;
-  const sourceHTML = header + element.innerHTML + '</div></body></html>';
+  const copy = element.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(`[${EXPORT_EXCLUDE_ATTR}]`).forEach((el) => el.remove());
+  const sourceHTML = header + copy.innerHTML + '</div></body></html>';
 
   const blob = new Blob(['﻿', sourceHTML], { type: 'application/msword' });
   const url = URL.createObjectURL(blob);

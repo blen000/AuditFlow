@@ -4,12 +4,22 @@ import { getUserFromCookiesServer } from '@/lib/serverAuth';
 import { withAdminPermissions } from '@/lib/permissions';
 import { notFound, redirect } from 'next/navigation';
 
+/** Only same-site paths are accepted as a return target (no open redirects). */
+function safeReturnTo(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
+    ? value
+    : undefined;
+}
+
 export default async function EditFindingPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string | string[] }>;
 }) {
   const { id } = await params;
+  const returnTo = safeReturnTo((await searchParams).returnTo);
 
   const currentUser = await getUserFromCookiesServer();
   if (!currentUser) {
@@ -38,7 +48,7 @@ export default async function EditFindingPage({
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
-      <EditFindingForm finding={finding as any} />
+      <EditFindingForm finding={finding as any} returnTo={returnTo} />
     </div>
   );
 }

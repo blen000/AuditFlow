@@ -61,6 +61,7 @@ function getRequiredPermissionsForPath(pathname: string): PermissionKey[] {
   if (pathname.startsWith('/advisory-activities')) return ['advisory_activities_access'];
 
   if (pathname.startsWith('/reports/consolidated')) return ['reports_consolidated_access'];
+  if (pathname.startsWith('/reports/on-the-spot')) return ['reports_on_the_spot_access'];
   if (pathname.startsWith('/reports/frequency')) return ['reports_frequency_access'];
   if (pathname.startsWith('/reports/advisory')) return ['reports_advisory_access'];
   if (pathname.startsWith('/assignments')) return ['reports_assignments_access'];

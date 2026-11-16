@@ -81,6 +81,7 @@ export type AuditFinding = {
   revalidationDate?: Date | Timestamp | string;
   auditeeAgreement: AuditeeAgreement;
   mitigationDueDate?: Date | Timestamp | string;
+  rectificationDate?: Date | Timestamp | string | null;
   auditeeResponse?: string;
   progressUpdates?: ProgressUpdate[];
   findingAttachments?: string[];
