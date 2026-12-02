@@ -5,6 +5,7 @@ import { forgotPasswordSchema } from '@/lib/schemas';
 import { sendPasswordResetEmail } from '@/lib/emailTemplates';
 import { logSecurityEvent } from '@/lib/securityLogger';
 import { getPublicOrigin } from '@/lib/publicUrl';
+import { logger } from '@/lib/logger';
 
 export const maxDuration = 10;
 
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
           try {
             await sendPasswordResetEmail(user.email, user.fullName, resetUrl, RESET_TOKEN_TTL_MINUTES);
           } catch (emailError) {
-            console.error('Failed to send password reset email:', emailError);
+            logger.error({ err: emailError }, 'Failed to send password reset email');
           }
 
           await logSecurityEvent('PASSWORD_RESET_REQUESTED', {
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: GENERIC_MESSAGE });
   } catch (error) {
-    console.error('Forgot password error:', error);
+    logger.error({ err: error }, 'Forgot password error');
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }

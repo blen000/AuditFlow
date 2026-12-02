@@ -17,6 +17,7 @@ import {
 } from '@/lib/schemas';
 import { logSecurityEvent } from '@/lib/securityLogger';
 import { suggestNextNumber } from '@/lib/hierarchy';
+import { logger } from '@/lib/logger';
 
 /**
  * Audit Hierarchy Actions
@@ -68,7 +69,7 @@ export async function createHierarchyNode(data: any) {
     revalidatePath('/settings/audit-structure');
     return { success: true };
   } catch (error) {
-    console.error('Create Hierarchy Node error:', error);
+    logger.error({ err: error }, 'Create Hierarchy Node error');
     return { success: false, error: 'Could not save this level. Please try again.' };
   }
 }
@@ -108,7 +109,7 @@ export async function createHierarchyNodes(parentId: string | null, titles: stri
     revalidatePath('/settings/audit-structure');
     return { success: true, created: rows.length };
   } catch (error) {
-    console.error('Create Hierarchy Nodes error:', error);
+    logger.error({ err: error }, 'Create Hierarchy Nodes error');
     return { success: false, error: 'Could not save these levels. Please try again.' };
   }
 }
@@ -200,7 +201,7 @@ export async function deleteHierarchyNode(id: string) {
     revalidatePath('/settings/audit-structure');
     return { success: true };
   } catch (error) {
-    console.error('Delete Hierarchy Node error:', error);
+    logger.error({ err: error }, 'Delete Hierarchy Node error');
     return { success: false, error: 'Delete failed. Please try again.' };
   }
 }
@@ -538,7 +539,7 @@ export async function bulkImportDistricts(districts: { name: string }[]) {
     revalidatePath('/districts');
     return { success: true, count: results.length };
   } catch (error) {
-    console.error('Bulk Import Districts error:', error);
+    logger.error({ err: error }, 'Bulk Import Districts error');
     return { success: false, error: 'Bulk import failed.' };
   }
 }
@@ -582,7 +583,7 @@ export async function bulkImportBranches(branches: { name: string, districtName:
     revalidatePath('/branches');
     return { success: true, count: results.length };
   } catch (error) {
-    console.error('Bulk Import Branches error:', error);
+    logger.error({ err: error }, 'Bulk Import Branches error');
     return { success: false, error: 'Bulk import failed.' };
   }
 }
@@ -600,7 +601,7 @@ export async function bulkImportDepartments(departments: { name: string }[]) {
     revalidatePath('/departments');
     return { success: true, count: results.length };
   } catch (error) {
-    console.error('Bulk Import Departments error:', error);
+    logger.error({ err: error }, 'Bulk Import Departments error');
     return { success: false, error: 'Bulk import failed.' };
   }
 }

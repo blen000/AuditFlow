@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { authorizeAction } from '@/lib/authorization';
 import { advisoryActivitySchema } from '@/lib/schemas';
+import { logger } from '@/lib/logger';
 
 const LOG_PERMISSION = 'advisory_activities_access';
 const REPORT_PERMISSION = 'reports_advisory_access';
@@ -33,7 +34,7 @@ export async function getAdvisoryActivityData() {
   try {
     return { activities: await loadActivities() };
   } catch (error) {
-    console.error('Failed to fetch advisory activities:', error);
+    logger.error({ err: error }, 'Failed to fetch advisory activities');
     throw new Error('Database connection failed');
   }
 }
@@ -44,7 +45,7 @@ export async function getAdvisoryReportData() {
   try {
     return { activities: await loadActivities() };
   } catch (error) {
-    console.error('Failed to fetch advisory report data:', error);
+    logger.error({ err: error }, 'Failed to fetch advisory report data');
     throw new Error('Database connection failed');
   }
 }
@@ -70,7 +71,7 @@ export async function saveAdvisoryActivity(data: unknown, id?: string) {
     revalidatePath('/reports/advisory');
     return { success: true };
   } catch (error) {
-    console.error('Failed to save advisory activity:', error);
+    logger.error({ err: error }, 'Failed to save advisory activity');
     return { success: false, error: 'Failed to save the advisory activity.' };
   }
 }
@@ -83,7 +84,7 @@ export async function deleteAdvisoryActivity(id: string) {
     revalidatePath('/reports/advisory');
     return { success: true };
   } catch (error) {
-    console.error('Failed to delete advisory activity:', error);
+    logger.error({ err: error }, 'Failed to delete advisory activity');
     return { success: false, error: 'Failed to delete the advisory activity.' };
   }
 }

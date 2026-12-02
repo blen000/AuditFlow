@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { authorizeAction } from '@/lib/authorization';
+import { logger } from '@/lib/logger';
 
 /**
  * Fetches notifications for the current user.
@@ -22,7 +23,7 @@ export async function getUserNotifications() {
       take: 50, // Keep the last 50 notifications
     });
   } catch (error) {
-    console.error('Failed to fetch notifications:', error);
+    logger.error({ err: error }, 'Failed to fetch notifications');
     return [];
   }
 }
@@ -47,7 +48,7 @@ export async function markAsRead(id: string) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    console.error('Failed to mark notification as read:', error);
+    logger.error({ err: error }, 'Failed to mark notification as read');
     return { success: false };
   }
 }
@@ -72,7 +73,7 @@ export async function markAllAsRead() {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    console.error('Failed to mark all notifications as read:', error);
+    logger.error({ err: error }, 'Failed to mark all notifications as read');
     return { success: false };
   }
 }
@@ -188,12 +189,12 @@ export async function processRectificationDeadlines() {
 
     if (notificationsToCreate.length > 0) {
       await prisma.notification.createMany({ data: notificationsToCreate });
-      console.log(`[NOTIFICATIONS] Created ${notificationsToCreate.length} deadline reminders.`);
+      logger.info({ count: notificationsToCreate.length }, 'Created deadline reminder notifications');
     }
 
     return { success: true, count: notificationsToCreate.length };
   } catch (error) {
-    console.error('Failed to process rectification deadlines:', error);
+    logger.error({ err: error }, 'Failed to process rectification deadlines');
     return { success: false, error: 'Processing failed' };
   }
 }

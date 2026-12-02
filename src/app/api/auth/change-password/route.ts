@@ -13,6 +13,7 @@ import { createSecureSession, invalidateAllUserSessions } from '@/lib/serverAuth
 import { changePasswordSchema } from '@/lib/schemas';
 import { sendPasswordChangeNotification } from '@/lib/emailTemplates';
 import { logSecurityEvent } from '@/lib/securityLogger';
+import { logger } from '@/lib/logger';
 
 // 5 attempts per hour per user (keyed by userId, reset after WINDOW_MS).
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
 
     return response;
   } catch (err) {
-    console.error('Change password error:', err);
+    logger.error({ err: err }, 'Change password error');
     return NextResponse.json({ success: false, error: 'Server error' }, { status: 500 });
   }
 }

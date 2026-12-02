@@ -5,6 +5,7 @@ import { securePrisma } from '@/lib/securePrisma';
 import { authorizeAction, describeFindingScope } from '@/lib/authorization';
 import { ensureFollowUpStatuses } from '@/app/actions/settings';
 import { NORMAL_AUDITEE_VIEW_PERMISSION } from '@/lib/permissions';
+import { logger } from '@/lib/logger';
 
 function formatDate(date: Date | null | undefined) {
   return date ? date.toISOString() : null;
@@ -89,7 +90,7 @@ export async function getAuditeeViewData() {
       scope: describeFindingScope(user),
     };
   } catch (error) {
-    console.error('Failed to fetch auditee view data:', error);
+    logger.error({ err: error }, 'Failed to fetch auditee view data');
     throw new Error('Database connection failed');
   }
 }

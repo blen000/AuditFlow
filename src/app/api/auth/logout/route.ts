@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyToken, invalidateSession, clearAuthCookies } from '@/lib/serverAuth';
 import { logSecurityEvent } from '@/lib/securityLogger';
+import { logger } from '@/lib/logger';
 
 export async function POST(req: Request) {
   try {
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     
     return response;
   } catch (error) {
-    console.error('Logout error:', error);
+    logger.error({ err: error }, 'Logout error');
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }

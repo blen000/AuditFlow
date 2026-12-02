@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { headers } from 'next/headers';
+import { logger } from '@/lib/logger';
 
 // Strip control characters (newlines, carriage returns, tabs, ANSI escapes) to prevent log forging.
 function sanitizeLogField(value: string | undefined): string {
@@ -53,7 +54,7 @@ export async function logSecurityEvent(
     userAgent = sanitizeLogField(h.get('user-agent') || 'unknown');
     ipAddress = sanitizeLogField(h.get('x-forwarded-for')?.split(',')[0] || h.get('x-real-ip') || '127.0.0.1');
   } catch (headerError) {
-    console.warn('Could not access headers for security log:', eventType);
+    logger.warn({ eventType }, 'Could not access headers for security log');
   }
 
   const severity = options.severity || (
@@ -79,12 +80,12 @@ export async function logSecurityEvent(
 
     // Simple alerting for HIGH_RISK activities
     if (severity === 'HIGH_RISK') {
-      console.warn('[SECURITY ALERT] High-risk activity detected:', {
+      logger.warn({
         eventType,
         action: sanitizeLogField(options.action),
         userId: sanitizeLogField(options.userId),
         resourceId: sanitizeLogField(options.resourceId),
-      });
+      }, '[SECURITY ALERT] High-risk activity detected');
     }
 
     // Revalidate security logs page
@@ -97,12 +98,6 @@ export async function logSecurityEvent(
 
     return log;
   } catch (error) {
-    console.error('CRITICAL ERROR: Failed to write security audit log to database:', error);
-    // Log more details about the error if possible
-    if (error instanceof Error) {
-      console.error('Error name:', error.name);
-      console.error('Error message:', error.message);
-      console.error('Error stack:', error.stack);
-    }
+    logger.error({ err: error }, 'CRITICAL ERROR: Failed to write security audit log to database');
   }
 }

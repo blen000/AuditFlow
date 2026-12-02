@@ -3,6 +3,13 @@ import type {NextConfig} from 'next';
 const nextConfig: NextConfig = {
   /* config options here */
   poweredByHeader: false, // ❗ Remove X-Powered-By header
+  // OpenTelemetry rollout (step 3b): load the SDK and pino from node_modules
+  // at runtime instead of bundling them, so they can hook http/pino.
+  serverExternalPackages: [
+    '@opentelemetry/sdk-node',
+    '@opentelemetry/auto-instrumentations-node',
+    'pino',
+  ],
   async headers() {
     return [
       {

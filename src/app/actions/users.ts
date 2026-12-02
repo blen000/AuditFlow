@@ -13,6 +13,7 @@ import { authorizeAction, AuthorizationError } from '@/lib/authorization';
 import { isPasswordExpired, verifyPassword, hashPassword } from '@/lib/passwordUtils';
 import { createUserSchema, updateUserSchema, loginSchema, roleSchema } from '@/lib/schemas';
 import { logSecurityEvent } from '@/lib/securityLogger';
+import { logger } from '@/lib/logger';
 
 const LOCKOUT_MSG = 'Account temporarily locked due to too many failed attempts. Please try again in 30 seconds.';
 
@@ -190,7 +191,7 @@ export async function loginUser(data: any) {
 
     return await Promise.race([loginPromise(), timeoutPromise]);
   } catch (error: any) {
-    console.error('Login verification error:', error);
+    logger.error({ err: error }, 'Login verification error');
     if (error.message === 'Connection timeout') {
       return { success: false, error: 'Request timed out' };
     }
@@ -240,7 +241,7 @@ export async function getCurrentUser() {
       dateJoined: user.dateJoined.toISOString().split('T')[0]
     };
   } catch (error) {
-    console.error('Error fetching session user:', error);
+    logger.error({ err: error }, 'Error fetching session user');
     return null;
   }
 }
@@ -272,7 +273,7 @@ export async function getUsers() {
       dateJoined: u.dateJoined.toISOString().split('T')[0],
     }));
   } catch (error) {
-    console.error('Failed to fetch users:', error);
+    logger.error({ err: error }, 'Failed to fetch users');
     throw new Error('Database connection failed');
   }
 }
@@ -297,7 +298,7 @@ export async function getRoles() {
       permissions: normalizePermissions(r.permissions as unknown as string[]),
     }));
   } catch (error) {
-    console.error('Failed to fetch roles:', error);
+    logger.error({ err: error }, 'Failed to fetch roles');
     throw new Error('Database connection failed');
   }
 }
@@ -341,7 +342,7 @@ export async function createUser(data: any) {
     try {
       await sendTemporaryPasswordEmail(created.email, tempPassword);
     } catch (e) {
-      console.warn('Failed to send temporary password email:', e);
+      logger.warn({ err: e }, 'Failed to send temporary password email');
     }
 
     revalidatePath('/users');
@@ -349,7 +350,7 @@ export async function createUser(data: any) {
     revalidatePath('/special-onboarding');
     return { success: true };
   } catch (error: any) {
-    console.error('Failed to create user:', error);
+    logger.error({ err: error }, 'Failed to create user');
     if (error.code === 'P2002') {
       return { success: false, error: 'An account with this email address already exists.', field: 'email' };
     }
@@ -371,7 +372,7 @@ export async function updateUser(id: string, data: any) {
 
     // ❗ Prevent self-role escalation or role modification by non-admins
     if (validatedData.role && authUser.role?.name !== 'Admin') {
-      console.warn('Unauthorized role modification attempt', { email: authUser.email, targetRole: validatedData.role });
+      logger.warn({ userId: authUser.id, targetRole: validatedData.role }, 'Unauthorized role modification attempt');
       return { success: false, error: 'Forbidden: Role escalation attempt detected' };
     }
 
@@ -416,7 +417,7 @@ export async function updateUser(id: string, data: any) {
     revalidatePath('/users');
     return { success: true };
   } catch (error) {
-    console.error('Failed to update user:', error);
+    logger.error({ err: error }, 'Failed to update user');
     return { success: false, error: 'User update failed' };
   }
 }
@@ -434,7 +435,7 @@ export async function deleteUser(id: string) {
     revalidatePath('/users');
     return { success: true };
   } catch (error) {
-    console.error('Failed to delete user:', error);
+    logger.error({ err: error }, 'Failed to delete user');
     return { success: false, error: 'User removal failed' };
   }
 }
@@ -473,7 +474,7 @@ export async function resendInvitationEmail(id: string) {
     revalidatePath('/users');
     return { success: true };
   } catch (error) {
-    console.error('Failed to resend invitation email:', error);
+    logger.error({ err: error }, 'Failed to resend invitation email');
     return { success: false, error: 'Unable to resend email' };
   }
 }
@@ -489,7 +490,7 @@ export async function createRole(data: any) {
     revalidatePath('/roles');
     return { success: true };
   } catch (error) {
-    console.error('Failed to create role:', error);
+    logger.error({ err: error }, 'Failed to create role');
     return { success: false, error: 'Role creation failed.' };
   }
 }
@@ -523,7 +524,7 @@ export async function updateRole(id: string, data: any) {
     revalidatePath('/roles');
     return { success: true };
   } catch (error) {
-    console.error('Failed to update role:', error);
+    logger.error({ err: error }, 'Failed to update role');
     return { success: false, error: 'Role update failed.' };
   }
 }
@@ -535,7 +536,7 @@ export async function deleteRole(id: string) {
     revalidatePath('/roles');
     return { success: true };
   } catch (error) {
-    console.error('Failed to delete role:', error);
+    logger.error({ err: error }, 'Failed to delete role');
     return { success: false, error: 'Role removal failed' };
   }
 }

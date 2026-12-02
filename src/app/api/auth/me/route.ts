@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/serverAuth';
+import { logger } from '@/lib/logger';
 
 export async function GET(req: Request) {
   try {
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
       requirePasswordChange: user.requirePasswordChange,
     }});
   } catch (error) {
-    console.error('Auth me error:', error);
+    logger.error({ err: error }, 'Auth me error');
     return NextResponse.json({ success: false }, { status: 500 });
   }
 }

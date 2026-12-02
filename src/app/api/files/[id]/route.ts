@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getFileBuffer } from '@/lib/file-service';
 import { getUserFromRequest } from '@/lib/serverAuth';
 import { enforceDefaultOwnership } from '@/lib/authorization';
+import { logger } from '@/lib/logger';
 
 export async function GET(
   req: NextRequest,
@@ -47,7 +48,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error('Download error:', error);
+    logger.error({ err: error }, 'Download error');
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
 }

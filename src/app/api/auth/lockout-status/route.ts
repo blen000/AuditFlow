@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ locked: false });
   } catch (error) {
-    console.error('Error fetching lockout status:', error);
+    logger.error({ err: error }, 'Error fetching lockout status');
     return NextResponse.json({ locked: false }, { status: 500 });
   }
 }

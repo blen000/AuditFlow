@@ -12,6 +12,7 @@ import {
 import { invalidateAllUserSessions } from '@/lib/serverAuth';
 import { sendPasswordChangeNotification } from '@/lib/emailTemplates';
 import { logSecurityEvent } from '@/lib/securityLogger';
+import { logger } from '@/lib/logger';
 
 export const maxDuration = 10;
 
@@ -98,7 +99,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Reset password error:', error);
+    logger.error({ err: error }, 'Reset password error');
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }

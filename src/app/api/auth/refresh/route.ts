@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { signToken, setAuthCookies, sessionEndReason, endSession, REFRESH_TOKEN_EXPIRY_DAYS } from '@/lib/serverAuth';
 import { isPasswordExpired } from '@/lib/passwordUtils';
+import { logger } from '@/lib/logger';
 
 /**
  * Rotates the refresh token and issues a new access token. The browser calls this
@@ -64,7 +65,7 @@ export async function POST() {
     setAuthCookies(res, accessToken, newRefreshToken);
     return res;
   } catch (error) {
-    console.error('Refresh token error:', error);
+    logger.error({ err: error }, 'Refresh token error');
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 const FROM_EMAIL = process.env.SMTP_USER; // 🔥 IMPORTANT FIX
 
 import { getLoginCredentialsEmailTemplate } from "./emailTemplates";
+import { logger } from '@/lib/logger';
 
 export async function sendTemporaryPasswordEmail(
   to: string,
@@ -14,24 +15,18 @@ export async function sendTemporaryPasswordEmail(
   const SMTP_PASS = process.env.SMTP_PASS;
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS) {
-    console.warn(
-      "SMTP not configured — skipping email send. Temporary password:",
-      tempPassword
-    );
+    logger.warn('SMTP not configured — skipping temporary password email');
     return false;
   }
 
   try {
     const mod = await import("nodemailer").catch((e) => {
-      console.warn("nodemailer not available:", e);
+      logger.warn({ err: e }, 'nodemailer not available');
       return null;
     });
 
     if (!mod) {
-      console.warn(
-        "nodemailer not installed — temporary password:",
-        tempPassword
-      );
+      logger.warn('nodemailer not installed — skipping temporary password email');
       return false;
     }
 
@@ -70,10 +65,10 @@ export async function sendTemporaryPasswordEmail(
       html,
     });
 
-    console.info("Sent temp password email:", info?.messageId ?? info);
+    logger.info({ messageId: info?.messageId }, 'Sent temporary password email');
     return true;
   } catch (err) {
-    console.error("Failed to send temp password email:", err);
+    logger.error({ err }, 'Failed to send temporary password email');
     return false;
   }
 }

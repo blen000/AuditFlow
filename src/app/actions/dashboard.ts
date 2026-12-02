@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { securePrisma } from '@/lib/securePrisma';
 import { authorizeAction, effectivePermissionsFor } from '@/lib/authorization';
 import { ensureFollowUpStatuses } from '@/app/actions/settings';
+import { logger } from '@/lib/logger';
 
 export async function getDashboardData() {
   const user = await authorizeAction({ allowedPermissions: ['dashboard_access'] });
@@ -59,7 +60,7 @@ export async function getDashboardData() {
       followUpStatuses,
     };
   } catch (error) {
-    console.error('Failed to fetch dashboard data:', error);
+    logger.error({ err: error }, 'Failed to fetch dashboard data');
     throw new Error('Database connection failed');
   }
 }

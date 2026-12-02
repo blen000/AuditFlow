@@ -3,6 +3,7 @@ import { prisma } from './prisma';
 import { NextResponse } from 'next/server';
 import { redirect } from 'next/navigation';
 import { logSecurityEvent } from './securityLogger';
+import { logger } from '@/lib/logger';
 import { normalizePermissions, SPECIAL_AUDITEE_VIEW_PERMISSION } from './permissions';
 
 /**
@@ -259,7 +260,7 @@ async function enforce(user: any, options: AuthOptions) {
   // 1. RBAC: Role check
   if (options.allowedRoles && options.allowedRoles.length > 0) {
     if (!options.allowedRoles.includes(user.role.name)) {
-      console.warn('Access denied: role mismatch', { userId: user.id, role: user.role.name });
+      logger.warn({ userId: user.id, role: user.role.name }, 'Access denied: role mismatch');
       throw new AuthorizationError();
     }
   }
@@ -271,7 +272,7 @@ async function enforce(user: any, options: AuthOptions) {
   if (options.allowedPermissions && options.allowedPermissions.length > 0) {
     const hasPermission = options.allowedPermissions.every(p => userPermissions.includes(p));
     if (!hasPermission) {
-      console.warn('Access denied: missing permissions', { userId: user.id, missing: options.allowedPermissions.filter(p => !userPermissions.includes(p)) });
+      logger.warn({ userId: user.id, missing: options.allowedPermissions.filter(p => !userPermissions.includes(p)) }, 'Access denied: missing permissions');
       throw new AuthorizationError();
     }
   }
@@ -280,7 +281,7 @@ async function enforce(user: any, options: AuthOptions) {
   if (options.anyPermissions && options.anyPermissions.length > 0) {
     const hasAny = options.anyPermissions.some(p => userPermissions.includes(p));
     if (!hasAny) {
-      console.warn('Access denied: none of the required permissions present', { userId: user.id, required: options.anyPermissions });
+      logger.warn({ userId: user.id, required: options.anyPermissions }, 'Access denied: none of the required permissions present');
       throw new AuthorizationError();
     }
   }
@@ -301,7 +302,7 @@ async function handleOwnership(user: any, options: AuthOptions) {
 
   if (options.checkOwnership) {
     if (!options.checkOwnership(user, resource)) {
-      console.warn('Access denied: ownership check failed', { userId: user.id, resourceType: options.resourceType, resourceId: options.resourceId });
+      logger.warn({ userId: user.id, resourceType: options.resourceType, resourceId: options.resourceId }, 'Access denied: ownership check failed');
       throw new AuthorizationError();
     }
   } else {

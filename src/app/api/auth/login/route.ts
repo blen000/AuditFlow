@@ -5,6 +5,7 @@ import { signToken, setAuthCookies, createSecureSession } from '@/lib/serverAuth
 import { isPasswordExpired, verifyPassword } from '@/lib/passwordUtils';
 import { loginSchema } from '@/lib/schemas';
 import { logSecurityEvent } from '@/lib/securityLogger';
+import { logger } from '@/lib/logger';
 
 const GENERIC_ERROR = 'Invalid email or password.';
 const LOCKOUT_MSG = 'Account temporarily locked due to too many failed attempts. Please try again in 30 seconds.';
@@ -191,7 +192,7 @@ export async function POST(req: Request) {
 
     return await Promise.race([loginPromise(), timeoutPromise]);
   } catch (error: any) {
-    console.error('Auth error:', error);
+    logger.error({ err: error }, 'Auth error');
     if (error.message === 'Connection timeout') {
       return NextResponse.json({ success: false, error: 'Request timed out' }, { status: 408 });
     }

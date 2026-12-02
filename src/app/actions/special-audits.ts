@@ -7,6 +7,7 @@ import { authorizeAction, effectivePermissionsFor } from '@/lib/authorization';
 import { SPECIAL_AUDITEE_VIEW_PERMISSION } from '@/lib/permissions';
 import { ensureFollowUpStatuses } from '@/app/actions/settings';
 import { specialAuditSchema } from '@/lib/schemas';
+import { logger } from '@/lib/logger';
 
 /**
  * Fetches all metadata needed for the special audit form.
@@ -23,7 +24,7 @@ export async function getSpecialAuditFormData() {
 
     return { branches, districts, departments, categories };
   } catch (error) {
-    console.error('Failed to fetch special audit metadata:', error);
+    logger.error({ err: error }, 'Failed to fetch special audit metadata');
     throw new Error('Database connection failed');
   }
 }
@@ -50,7 +51,7 @@ export async function getSpecialAudits() {
       dateCreated: a.dateCreated.toISOString()
     }));
   } catch (error) {
-    console.error('Failed to fetch special audits:', error);
+    logger.error({ err: error }, 'Failed to fetch special audits');
     throw new Error('Database connection failed');
   }
 }
@@ -107,7 +108,7 @@ export async function submitSpecialAudit(data: any) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    console.error('Failed to submit special audit:', error);
+    logger.error({ err: error }, 'Failed to submit special audit');
     return { success: false, error: 'Failed to save the report. Please try again.' };
   }
 }
@@ -127,7 +128,7 @@ export async function deleteSpecialAudit(id: string) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    console.error('Failed to delete special audit:', error);
+    logger.error({ err: error }, 'Failed to delete special audit');
     return { success: false, error: 'Failed to remove special audit record.' };
   }
 }
@@ -180,7 +181,7 @@ export async function getSpecialAuditForEdit(id: string) {
       },
     };
   } catch (error) {
-    console.error('Failed to load special audit for edit:', error);
+    logger.error({ err: error }, 'Failed to load special audit for edit');
     return { success: false as const, error: 'Failed to load the case.' };
   }
 }
@@ -246,7 +247,7 @@ export async function updateSpecialAuditReport(id: string, data: any) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    console.error('Failed to update special audit:', error);
+    logger.error({ err: error }, 'Failed to update special audit');
     return { success: false, error: 'Failed to save changes. Please try again.' };
   }
 }
@@ -294,7 +295,7 @@ export async function getSpecialAuditeeViewData() {
     ]);
     return { audits: audits.map(formatCase), statuses, followUpStatuses };
   } catch (error) {
-    console.error('Failed to fetch special auditee view data:', error);
+    logger.error({ err: error }, 'Failed to fetch special auditee view data');
     throw new Error('Database connection failed');
   }
 }
@@ -380,7 +381,7 @@ export async function updateSpecialAuditCase(id: string, data: any, intent: Spec
     revalidatePath('/dashboard');
     return { success: true };
   } catch (error) {
-    console.error('Failed to update special audit case:', error);
+    logger.error({ err: error }, 'Failed to update special audit case');
     return { success: false, error: 'Update failed' };
   }
 }

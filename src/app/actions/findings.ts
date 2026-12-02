@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { authorizeAction, enforceBusinessRules, effectivePermissionsFor, findingScopeFor } from '@/lib/authorization';
 import { submitFindingsSchema } from '@/lib/schemas';
 import { isOnTheSpot, onTheSpotWorkflowValues, withoutWorkflowFields } from '@/lib/onTheSpot';
+import { logger } from '@/lib/logger';
 
 const ON_THE_SPOT_LOCKED = 'On the Spot findings were rectified during the audit and do not go through follow-up.';
 
@@ -63,7 +64,7 @@ export async function getFindingFormData() {
       }))
     };
   } catch (error) {
-    console.error('Failed to fetch finding form data:', error);
+    logger.error({ err: error }, 'Failed to fetch finding form data');
     throw new Error('Database connection failed');
   }
 }
@@ -102,7 +103,7 @@ export async function getFindingById(id: string) {
       dynamicValues: (finding.dynamicValues as Record<string, any>) || {},
     };
   } catch (error) {
-    console.error('Failed to fetch finding:', error);
+    logger.error({ err: error }, 'Failed to fetch finding');
     return null;
   }
 }
@@ -190,7 +191,7 @@ export async function updateFinding(
     revalidatePath(`/findings/edit/${id}`);
     return { success: true };
   } catch (error) {
-    console.error('Failed to update finding:', error);
+    logger.error({ err: error }, 'Failed to update finding');
     return { success: false, error: 'Update failed' };
   }
 }
@@ -203,7 +204,7 @@ export async function submitFindings(data: any) {
   try {
     const validation = submitFindingsSchema.safeParse(data);
     if (!validation.success) {
-      console.error('Validation failed:', validation.error.format());
+      logger.warn({ invalidFields: validation.error.issues.map((i) => i.path.join('.')) }, 'Finding submission failed validation');
       return { success: false, error: 'Invalid audit finding data. Please check all required fields.' };
     }
     const { hierarchyNodeId, findings } = validation.data;
@@ -310,7 +311,7 @@ export async function submitFindings(data: any) {
     revalidatePath('/');
     return { success: true };
   } catch (error) {
-    console.error('Failed to submit findings:', error);
+    logger.error({ err: error }, 'Failed to submit findings');
     return { success: false, error: 'Failed to persist audit data.' };
   }
 }
@@ -349,7 +350,7 @@ export async function respondToFinding(findingId: string, data: {
     revalidatePath(`/findings/respond/${findingId}`);
     return { success: true };
   } catch (error) {
-    console.error('Failed to respond to finding:', error);
+    logger.error({ err: error }, 'Failed to respond to finding');
     return { success: false, error: 'Failed to save response' };
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authorizeRoute } from '@/lib/authorization';
 import { deleteFindingEverywhere } from '@/lib/findingDeletion';
+import { logger } from '@/lib/logger';
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +18,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     await deleteFindingEverywhere(id);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Failed to delete finding:', error);
+    logger.error({ err: error }, 'Failed to delete finding');
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }

@@ -3,6 +3,7 @@
 import { saveFileSecurely } from '@/lib/file-service';
 import { authorizeAction } from '@/lib/authorization';
 import { revalidatePath } from 'next/cache';
+import { logger } from '@/lib/logger';
 
 export async function uploadFileAction(formData: FormData, findingId?: string, category?: string) {
   const user = await authorizeAction(); // Enforce authentication
@@ -28,7 +29,7 @@ export async function uploadFileAction(formData: FormData, findingId?: string, c
       } 
     };
   } catch (error: any) {
-    console.error('File upload error:', error);
+    logger.error({ err: error }, 'File upload error');
     return { success: false, error: error.message || 'File upload failed' };
   }
 }

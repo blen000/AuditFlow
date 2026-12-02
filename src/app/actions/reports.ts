@@ -2,6 +2,7 @@
  
 import { prisma } from '@/lib/prisma';
 import { authorizeAction } from '@/lib/authorization';
+import { logger } from '@/lib/logger';
 
 /**
  * Fetches data for the Consolidated Activity Report.
@@ -40,7 +41,7 @@ export async function getConsolidatedReportData() {
       statuses,
     };
   } catch (error) {
-    console.error('Failed to fetch consolidated report data:', error);
+    logger.error({ err: error }, 'Failed to fetch consolidated report data');
     throw new Error('Database connection failed');
   }
 }
@@ -66,7 +67,7 @@ export async function getFrequencyReportData() {
       rootCategories: hierarchy.map(h => h.title)
     };
   } catch (error) {
-    console.error('Failed to fetch frequency report data:', error);
+    logger.error({ err: error }, 'Failed to fetch frequency report data');
     throw new Error('Database connection failed');
   }
 }
@@ -109,7 +110,7 @@ export async function getAssignmentReportData() {
       auditors,
     };
   } catch (error) {
-    console.error('Failed to fetch assignment report data:', error);
+    logger.error({ err: error }, 'Failed to fetch assignment report data');
     throw new Error('Database connection failed');
   }
 }
@@ -131,7 +132,7 @@ export async function getCommunicationReportData() {
       mitigationDueDate: f.mitigationDueDate || null,
     }));
   } catch (error) {
-    console.error('Failed to fetch communication report data:', error);
+    logger.error({ err: error }, 'Failed to fetch communication report data');
     throw new Error('Database connection failed');
   }
 }

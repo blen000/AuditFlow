@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { logger } from '@/lib/logger';
 
 type EmailPayload = {
   to: string;
@@ -29,9 +30,7 @@ if (port !== 587) {
 // affect any other HTTPS traffic, unlike NODE_TLS_REJECT_UNAUTHORIZED=0).
 const allowSelfSigned = process.env.SMTP_ALLOW_SELF_SIGNED === "true";
 if (allowSelfSigned) {
-  console.warn(
-    "⚠️  SMTP_ALLOW_SELF_SIGNED=true — SMTP TLS certificate verification is disabled."
-  );
+  logger.warn('SMTP_ALLOW_SELF_SIGNED=true — SMTP TLS certificate verification is disabled');
 }
 
 // --------------------
@@ -57,9 +56,9 @@ const transporter = nodemailer.createTransport({
 export const verifySMTP = async () => {
   try {
     await transporter.verify();
-    console.log("✅ SMTP connection successful");
+    logger.info('SMTP connection successful');
   } catch (err) {
-    console.error("❌ SMTP verification failed:", err);
+    logger.error({ err }, 'SMTP verification failed');
   }
 };
 
@@ -73,13 +72,14 @@ export const sendEmail = async (data: EmailPayload) => {
       ...data,
     });
 
-    console.log("📧 Email sent:", info.messageId);
-    console.log("Accepted:", info.accepted);
-    console.log("Rejected:", info.rejected);
+    logger.info(
+      { messageId: info.messageId, accepted: info.accepted.length, rejected: info.rejected.length },
+      'Email sent'
+    );
 
     return info;
   } catch (error) {
-    console.error("❌ Error sending email:", error);
+    logger.error({ err: error }, 'Error sending email');
     throw error;
   }
 };
